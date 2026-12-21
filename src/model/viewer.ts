@@ -43,16 +43,25 @@ function shadow() {
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      vertexShader:
-        'varying vec2 coord; void main(){coord=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      vertexShader: `varying vec2 coord;
+      varying vec3 screen;
+      void main(){
+        coord=uv-.5;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        screen=gl_Position.xyw;
+      }`,
       fragmentShader: `varying vec2 coord;
+    varying vec3 screen;
     void main(){
       vec2 p=coord*vec2(61.,46.);
       float contact=exp(-dot(p*p,vec2(.046,.132)))*.55;
       p+=vec2(1.6,0.);
       float penumbra=exp(-dot(p*p,vec2(.008,.022)))*.26;
       float diffuse=exp(-dot(p*p,vec2(.004,.006)))*.11;
-      gl_FragColor=vec4(.179,.116,.055,contact+penumbra+diffuse);
+      vec2 edge=abs(screen.xy/screen.z);
+      float fade=1.-smoothstep(.73,1.,max(edge.x,edge.y));
+      fade*=1.-smoothstep(.39,.5,max(abs(coord.x),abs(coord.y)));
+      gl_FragColor=vec4(.179,.116,.055,(contact+penumbra+diffuse)*fade);
     }`,
     }),
   )
