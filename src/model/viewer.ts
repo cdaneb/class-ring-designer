@@ -1,0 +1,309 @@
+import * as T from 'three'
+import { createBody } from './body'
+import { createReliefs, preloadReliefs } from './relief'
+import { createGem } from './gem'
+import { createBezel, bezelShading } from './bezel'
+import { environment, metals } from './studio'
+import { views, type Shot, type Light } from '../viewOptions'
+import type { Design } from '../catalog'
+
+const { Vector3: V, Quaternion: Q } = T
+// Direction to the camera, framing in millimeters, roll and target height.
+const shots: Record<Shot, number[]> = {
+  Perspective: [0.87, 0.96, 1, 35.4, -0.24, 1.9],
+  Top: [0, 1, 0.001, 30, 0, 5],
+  Class: [1, 0.2, 0, 36, 0, 2],
+  Academy: [-1, 0.2, 0, 36, 0, 2],
+  Inside: [0.12, -0.66, 1, 39, 0, 1],
+  Palm: [0, -1, 0.001, 34, 0, 0],
+}
+
+function pose(shot: Shot) {
+  const [x, y, z, frame, roll, cy] = shots[shot]
+  const q = new Q().setFromRotationMatrix(
+    new T.Matrix4().lookAt(new V(x, y, z), new V(), new V(0, 1, 0)),
+  )
+  q.multiply(new Q().setFromAxisAngle(new V(0, 0, 1), roll))
+  return { q, frame, cy }
+}
+function dispose(group: T.Object3D) {
+  const mats = new Set<T.Material>()
+  group.traverse((o) => {
+    if (o instanceof T.Mesh) {
+      o.geometry.dispose()
+      for (const mat of [o.material].flat()) mats.add(mat)
+    }
+  })
+  mats.forEach((m) => m.dispose())
+  group.removeFromParent()
+}
+function shadow() {
+  const plane = new T.Mesh(
+    new T.PlaneGeometry(61, 46),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader:
+        'varying vec2 coord; void main(){coord=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec2 coord;
+    void main(){
+      vec2 p=coord*vec2(61.,46.);
+      float contact=exp(-dot(p*p,vec2(.046,.132)))*.55;
+      p+=vec2(1.6,0.);
+      float penumbra=exp(-dot(p*p,vec2(.008,.022)))*.26;
+      float diffuse=exp(-dot(p*p,vec2(.004,.006)))*.11;
+      gl_FragColor=vec4(.179,.116,.055,contact+penumbra+diffuse);
+    }`,
+    }),
+  )
+  plane.rotation.x = -Math.PI / 2
+  plane.position.y = -11.38
+  return plane
+}
+export async function prepare() {
+  await preloadReliefs()
+}
+
+export function createViewer(
+  canvas: HTMLCanvasElement,
+  onOrbit: () => void,
+  onThumbs: (images: string[]) => void,
+) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: true,
+    preserveDrawingBuffer: false,
+  })
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 0.76
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(24, 1, 1, 240)
+  const floor = shadow()
+  scene.add(floor)
+  let body = new T.Group(),
+    gem = new T.Group(),
+    env: T.DataTexture,
+    light: Light
+  let current = pose('Perspective')
+  let width = 1,
+    height = 1,
+    request = 0,
+    animation = 0,
+    thumbTimer = 0
+  const a11y = matchMedia('(prefers-reduced-motion: reduce)')
+  function draw(state = current, aspect = width / height) {
+    const { q, frame, cy } = state
+    const distance = frame / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, aspect))
+    camera.aspect = aspect
+    camera.quaternion.copy(q)
+    camera.position.set(0, 0, distance).applyQuaternion(q)
+    floor.visible = camera.position.y > 2 && camera.position.y < distance * 0.94
+    camera.position.y += cy
+    camera.updateProjectionMatrix()
+    renderer.render(scene, camera)
+  }
+  function render() {
+    if (!request)
+      request = requestAnimationFrame(() => {
+        request = 0
+        draw()
+      })
+  }
+  function size() {
+    width = Math.max(1, canvas.clientWidth)
+    height = Math.max(1, canvas.clientHeight)
+    const scale = Math.min(window.devicePixelRatio || 1, 2, 2100 / Math.max(width, height))
+    renderer.setSize(Math.round(width * scale), Math.round(height * scale), false)
+    render()
+  }
+  const resize = new ResizeObserver(size)
+  resize.observe(canvas)
+  size()
+  let overview = ''
+  function thumbnails() {
+    thumbTimer = 0
+    const result: string[] = []
+    const target = document.createElement('canvas')
+    target.width = target.height = 144
+    const ctx = target.getContext('2d')!
+    // Draw one small contact sheet. Only read the GPU buffer once,
+    // so a metal change doesn't trigger six full-resolution downloads.
+    const n = Math.max(1, Math.min(Math.floor(canvas.width / 3), Math.floor(canvas.height / 2), 144))
+    renderer.setScissorTest(true)
+    views.forEach((key, i) => {
+      const x = (i % 3) * n,
+        y = i < 3 ? n : 0
+      renderer.setViewport(x, y, n, n)
+      renderer.setScissor(x, y, n, n)
+      draw(pose(key), 1)
+    })
+    renderer.setScissorTest(false)
+    renderer.setViewport(0, 0, canvas.width, canvas.height)
+    const sheet = document.createElement('canvas')
+    sheet.width = 3 * n
+    sheet.height = 2 * n
+    sheet.getContext('2d')!.drawImage(canvas, 0, canvas.height - 2 * n, 3 * n, 2 * n, 0, 0, 3 * n, 2 * n)
+    views.forEach((_, i) => {
+      ctx.clearRect(0, 0, 144, 144)
+      ctx.drawImage(sheet, (i % 3) * n, i < 3 ? 0 : n, n, n, 0, 0, 144, 144)
+      result.push(target.toDataURL())
+    })
+    draw()
+    overview = result[0]
+    onThumbs(result)
+  }
+  let previous: Design | undefined
+  function update(d: Design, mode: Light) {
+    const changeLight = mode !== light
+    if (changeLight) {
+      light = mode
+      env?.dispose()
+      env = environment(mode)
+      scene.environment = env
+    }
+    if (
+      !previous ||
+      d.karat !== previous.karat ||
+      d.metal !== previous.metal ||
+      d.finish !== previous.finish ||
+      d.palm !== previous.palm ||
+      d.back !== previous.back
+    ) {
+      dispose(body)
+      const m = metals(d)
+      bezelShading(m.recess)
+      body = createBody(m, d.back === 'open', d.palm === 'sculptured')
+      body.add(createBezel(m.gold), createReliefs(m))
+      scene.add(body)
+    }
+    if (changeLight || !previous || d.stone !== previous.stone || d.shade !== previous.shade) {
+      dispose(gem)
+      gem = createGem(d.stone, d.shade, env)
+      scene.add(gem)
+    }
+    previous = d
+    render()
+    clearTimeout(thumbTimer)
+    thumbTimer = window.setTimeout(thumbnails, 350)
+  }
+  function go(shot: Shot) {
+    cancelAnimationFrame(animation)
+    const start = performance.now(),
+      to = pose(shot),
+      from = current
+    function move(now: number) {
+      const t = a11y.matches ? 1 : Math.min(1, (now - start) / 500)
+      const f = t * t * (3 - 2 * t)
+      current = {
+        q: from.q.clone().slerp(to.q, f),
+        cy: from.cy + (to.cy - from.cy) * f,
+        frame: from.frame + (to.frame - from.frame) * f,
+      }
+      draw()
+      if (t < 1) animation = requestAnimationFrame(move)
+    }
+    animation = requestAnimationFrame(move)
+  }
+  function zoom(factor: number) {
+    cancelAnimationFrame(animation)
+    current.frame = T.MathUtils.clamp(current.frame / factor, 12, 60)
+    render()
+  }
+  function orbit(dx: number, dy: number) {
+    cancelAnimationFrame(animation)
+    current.q.multiply(new Q().setFromEuler(new T.Euler(-dy, -dx, 0, 'YXZ')))
+    onOrbit()
+    render()
+  }
+  const pointers = new Map<number, T.Vector2>()
+  const events = new AbortController(),
+    opts = { signal: events.signal }
+  canvas.addEventListener('webglcontextrestored', render, opts)
+  const distance = () => {
+    const [a, b] = pointers.values()
+    return a.distanceTo(b)
+  }
+  canvas.addEventListener(
+    'pointerdown',
+    (e) => {
+      canvas.setPointerCapture(e.pointerId)
+      pointers.set(e.pointerId, new T.Vector2(e.clientX, e.clientY))
+    },
+    opts,
+  )
+  canvas.addEventListener(
+    'pointermove',
+    (e) => {
+      const p = pointers.get(e.pointerId)
+      if (!p) return
+      if (pointers.size === 2) {
+        const old = distance()
+        p.set(e.clientX, e.clientY)
+        if (old > 0) zoom(distance() / old)
+      } else {
+        const scale = 4 / Math.min(width, height)
+        orbit((e.clientX - p.x) * scale, (e.clientY - p.y) * scale)
+        p.set(e.clientX, e.clientY)
+      }
+    },
+    opts,
+  )
+  canvas.addEventListener('lostpointercapture', (e) => pointers.delete(e.pointerId), opts)
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault()
+      zoom(Math.exp(-T.MathUtils.clamp(e.deltaY, -160, 160) * 0.0015))
+    },
+    { ...opts, passive: false },
+  )
+  canvas.addEventListener(
+    'keydown',
+    (e) => {
+      const k = e.key
+      if (k === '+' || k === '=') zoom(1.2)
+      else if (k === '-') zoom(1 / 1.2)
+      else if (k.startsWith('Arrow'))
+        orbit(
+          k === 'ArrowLeft' ? -0.15 : k === 'ArrowRight' ? 0.15 : 0,
+          k === 'ArrowUp' ? -0.15 : k === 'ArrowDown' ? 0.15 : 0,
+        )
+      else return
+      e.preventDefault()
+    },
+    opts,
+  )
+  return {
+    update,
+    go,
+    zoom,
+    overview() {
+      if (thumbTimer) {
+        clearTimeout(thumbTimer)
+        thumbnails()
+      }
+      return overview
+    },
+    snapshot() {
+      // Export a square close-up with consistent detail even on small screens.
+      const [w, h] = [canvas.width, canvas.height]
+      renderer.setSize(1600, 1600, false)
+      draw(current, 1)
+      const png = canvas.toDataURL('image/png')
+      renderer.setSize(w, h, false)
+      draw()
+      return png
+    },
+    destroy() {
+      resize.disconnect()
+      cancelAnimationFrame(request)
+      cancelAnimationFrame(animation)
+      clearTimeout(thumbTimer)
+      events.abort()
+      dispose(scene)
+      env?.dispose()
+      renderer.dispose()
+    },
+  }
+}
