@@ -105,8 +105,12 @@ node scripts/gift-swatches.mjs
 
 Run `node scripts/academy-die.mjs` with the development server running to rebuild the Academy elevation after changing its contours. Follow with `node scripts/mobile-assets.mjs` to make the shipped lossless WebP height maps from both PNG masters. The script requires `cwebp` and checks the decoded maps pixel for pixel. Regenerate the gift swatches afterwards. Run `node scripts/poster.mjs` to refresh the starting image after changing the default design, framing or lighting. These generated files are committed, so normal builds need none of these regeneration steps.
 
-## Manual hosting
+## GitHub Pages
 
-Use `npm run package:pages` on macOS to build, check and zip the site. The publishable files are the contents of `dist/`, also packaged in `West-Point-2028-site.zip`. Both are ignored by Git. The project has no automatic deployment workflow.
+Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** once. Each push to `main` then runs the unit tests and publishes the production build to [Class Ring Designer](https://cdaneb.github.io/class-ring-designer/). See the [deployment guide](docs/GitHub-Pages.md) for manual reruns and troubleshooting.
+
+## Optional manual hosting
+
+Use `npm run package:pages` on macOS to build, check and zip the site. The publishable files are the contents of `dist/`, also packaged in `West-Point-2028-site.zip`. Both are ignored by Git.
 
 See [Publishing the Ring Studio on GitHub Pages](docs/GitHub-Pages.md) for how to add those files to your website and verify the release. Confirm artwork permissions before public use.
