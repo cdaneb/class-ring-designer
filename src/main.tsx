@@ -14,6 +14,8 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Undo2,
+  Redo2,
   Rotate3D,
   Share2,
   Sun,
@@ -26,7 +28,9 @@ import './style.css'
 import {
   choices,
   initial,
-  lineItems,
+  estimate,
+  styleName,
+  measurements,
   metalLabel,
   money,
   normalize,
@@ -41,6 +45,11 @@ import {
 import { library, type Saved } from './storage'
 import type { createViewer } from './model/viewer'
 import { views, lighting, type Shot, type Light } from './viewOptions'
+import { getStone } from './stones'
+import { SettingControls } from './SettingControls'
+import { TopControls } from './TopControls'
+import { StonePicker } from './StonePicker'
+
 type Panel = 'price' | 'save' | 'library' | 'share'
 function IconButton({
   label,
@@ -85,6 +94,9 @@ function Dialog({ title, close, children }: { title: string; close: () => void; 
 }
 function App() {
   const [d, setDesign] = useState(() => parseDesign(location.hash) ?? initial)
+  const [picking, setPicking] = useState(false)
+  const quote = estimate(d)
+  const stone = getStone(d.stone)
   const [shot, setShot] = useState<Shot | null>('Perspective')
   const [light, setLight] = useState<Light>('Studio')
   const [full, setFull] = useState(false)
@@ -104,13 +116,21 @@ function App() {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setStatus(''), 3300)
   }
-  const link = location.href.split('#')[0] + serialize(d)
+  const [includeInitials, setIncludeInitials] = useState(false)
+  const personal = d.inlay?.initials || d.panel?.initials?.replaceAll('_', '')
+  const link = location.href.split('#')[0] + serialize(d, includeInitials)
   const close = () => setPanel(undefined)
   function go(view: Shot) {
     api.current?.go(view)
     setShot(view)
   }
-  function apply(next: Design) {
+  const past = useRef<Design[]>([]),
+    future = useRef<Design[]>([])
+  function apply(next: Design, record = true) {
+    if (record && serialize(d, true) !== serialize(next, true)) {
+      past.current = [...past.current.slice(-49), d]
+      future.current = []
+    }
     setDesign(next)
     try {
       history.replaceState(null, '', serialize(next))
@@ -118,19 +138,49 @@ function App() {
       /* Embedded previews may block history. */
     }
   }
+  function step(redo: boolean) {
+    const from = redo ? future : past
+    const to = redo ? past : future
+    const value = from.current.pop()
+    if (!value) return
+    to.current.push(d)
+    if (value.cluster || value.panel || value.family !== d.family) setPicking(false)
+    apply(value, false)
+    setStatus('')
+  }
   function change(patch: Partial<Design>) {
     const next = normalize({ ...d, ...patch })
     if (patch.metal === 'white' && d.finish !== next.finish)
       message('White gold uses Dark Antique or Natural. Switched to Dark Antique.')
-    if (patch.stone === 'amethyst' && d.back === 'closed')
-      message('Amethyst requires an open back. Base price updated.')
+    if (stone !== getStone(next.stone) && next.back === 'open' && d.back === 'closed')
+      message('This stone requires an open back. Base price updated.')
+    if (patch.family === 'battle' && d.stone !== next.stone)
+      message('Battle rings offer onyx, composite granite or plain birthstones. Switched to onyx.')
+    if (d.mount && !next.mount && patch.mount === undefined && !Object.hasOwn(patch, 'mount'))
+      message('This option removes the center setting and its charges.')
+    if (d.mount && next.mount && d.mount.weight !== next.mount.weight && patch.size)
+      message('The inset size was adjusted to fit the new ring.')
+    if (
+      d.mount &&
+      next.mount &&
+      d.mount.inset !== next.mount.inset &&
+      next.mount.style !== d.mount.style
+    )
+      message('Royal accepts diamonds or CZ. Switched to CZ.')
+    if (d.cluster && next.cluster && patch.size)
+      message('Cluster setting changed to ' + next.cluster.code + ' for this ring size.')
+    if (d.inlay && !next.inlay && !Object.hasOwn(patch, 'inlay'))
+      message('This option removes the gold inlay and its charge.')
+    if (d.divider && !next.divider && !Object.hasOwn(patch, 'divider'))
+      message('This style removes the divider stones and their charge.')
     apply(next)
   }
   function delta(patch: Partial<Design>) {
-    const n = price({ ...d, ...patch }) - price(d)
+    const n = estimate({ ...d, ...patch }).subtotal - quote.subtotal
     return n === 0 ? '' : (n > 0 ? '+' : '−') + money(Math.abs(n))
   }
   function reset() {
+    setPicking(false)
     apply(initial)
     go('Perspective')
     setLight('Studio')
@@ -154,12 +204,20 @@ function App() {
       .catch(() => setUnavailable(true))
     const hash = () => {
       const value = parseDesign(location.hash)
-      if (value) setDesign(value)
-      else if (location.hash) message('This design link is invalid.')
+      if (value) {
+        past.current = []
+        future.current = []
+        setPicking(false)
+        setDesign(value)
+      } else if (location.hash) message('This design link is invalid.')
     }
     hash()
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFull(false)
+      if (e.key === 'Escape') {
+        if (!document.querySelector('dialog[open]') && !document.querySelector('.full'))
+          setPicking(false)
+        setFull(false)
+      }
     }
     window.addEventListener('hashchange', hash)
     window.addEventListener('keydown', esc)
@@ -195,11 +253,11 @@ function App() {
     if (image) {
       const a = document.createElement('a')
       a.href = image
-      a.download = 'West-Point-2028-' + d.stone + '.png'
+      a.download = 'West-Point-2028-' + (d.panel?.style ?? d.cluster?.code ?? d.stone) + '.png'
       a.click()
     }
   }
-  function switcher<K extends keyof Design>(
+  function switcher<K extends 'metal' | 'karat' | 'back' | 'palm'>(
     key: K,
     label: string,
     render: (v: Design[K]) => ReactNode,
@@ -219,7 +277,7 @@ function App() {
                 onClick={() => change(patch)}
               >
                 {render(v)}
-                {(key === 'metal' || key === 'stone') &&
+                {key === 'metal' &&
                   (v === d[key] ? (
                     <span className="tick">
                       <Check size={10} strokeWidth={3} />
@@ -248,7 +306,14 @@ function App() {
             <Bookmark />
             My designs{saved.length > 0 && <b>{saved.length}</b>}
           </button>
-          <button className="outline" aria-label="Share" onClick={() => setPanel('share')}>
+          <button
+            className="outline"
+            aria-label="Share"
+            onClick={() => {
+              setIncludeInitials(false)
+              setPanel('share')
+            }}
+          >
             <Share2 />
             <span>Share</span>
           </button>
@@ -272,6 +337,28 @@ function App() {
               </select>
             </label>
             <div className="row">
+              {(past.current.length > 0 || future.current.length > 0) && (
+                <>
+                  <button
+                    className="icon-btn"
+                    disabled={!past.current.length}
+                    title="Undo design change"
+                    aria-label="Undo design change"
+                    onClick={() => step(false)}
+                  >
+                    <Undo2 />
+                  </button>
+                  <button
+                    className="icon-btn"
+                    disabled={!future.current.length}
+                    title="Redo design change"
+                    aria-label="Redo design change"
+                    onClick={() => step(true)}
+                  >
+                    <Redo2 />
+                  </button>
+                </>
+              )}
               {ready && (
                 <IconButton label="Download ring image" click={download}>
                   <Camera />
@@ -324,67 +411,105 @@ function App() {
           </div>
         </section>
         <aside inert={full}>
-          <div className="config">
+          {picking && <StonePicker d={d} change={change} close={() => setPicking(false)} />}
+          <div className="config" hidden={picking}>
             <div className="between heading">
-              <h1>Official Class Ring</h1>
+              <h1>{styleName(d)}</h1>
               <button className="reset" onClick={reset}>
                 <RotateCcw size={14} />
                 Reset
               </button>
             </div>
-            <p className="meta">
-              Large style <i /> 12 × 10 mm stone
-            </p>
-            {switcher('metal', 'Metal', (v) => (
-              <>
-                <span className={'sample ' + v} />
-                {capital(v)} gold
-              </>
-            ))}
-            {switcher('karat', 'Gold purity', (v) => v + 'K')}
-            <label className="field">
-              Finish
-              <span className="dropdown">
-                <span className={'sample finish ' + d.finish} />
-                {finishLabels[d.finish]}
-                <ChevronDown />
+            <div className="meta">
+              <label className="style-select">
+                {d.family === 'gold' ? 'Gold' : 'Ultrium'}
+                <ChevronDown size={14} />
                 <select
-                  aria-label="Finish"
-                  value={d.finish}
-                  onChange={(e) => change({ finish: e.target.value as Design['finish'] })}
-                >
-                  {choices.finish.map((v) => {
-                    const disabled = d.metal === 'white' && (v === 'medium' || v === 'brilliant')
-                    return (
-                      <option key={v} value={v} disabled={disabled}>
-                        {finishLabels[v]}
-                        {disabled
-                          ? ' (yellow gold only)'
-                          : v === 'natural'
-                            ? ' (+$45)'
-                            : v === 'brilliant'
-                              ? ' (+$50)'
-                              : ''}
-                      </option>
+                  aria-label="Ring family"
+                  value={d.family}
+                  onChange={(e) =>
+                    change(
+                      e.target.value === 'battle'
+                        ? { family: 'battle' }
+                        : { family: 'gold', metal: 'yellow' },
                     )
-                  })}
+                  }
+                >
+                  <option value="gold">Gold · Class ring</option>
+                  <option value="battle">Ultrium · Battle ring</option>
                 </select>
-              </span>
-            </label>
-            {switcher('stone', 'Center stone', (v) => (
+              </label>
+              <i />
+              <label className="style-select">
+                {capital(d.size)}
+                <ChevronDown size={14} />
+                <select
+                  aria-label="Ring style size"
+                  value={d.size}
+                  onChange={(e) => change({ size: e.target.value as Design['size'] })}
+                >
+                  {choices.size.map((v) => (
+                    <option key={v} value={v}>
+                      {capital(v)}
+                      {v === 'miniature' && d.family === 'gold' ? ' accessory' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <i />
+              {measurements[d.size]} mm
+            </div>
+            <TopControls d={d} change={change} browse={() => setPicking(true)} />
+            {d.family === 'gold' && (
               <>
-                <span className={'sample ' + v} />
-                {v === 'onyx' ? 'Black onyx' : 'Amethyst'}
+                {switcher('metal', 'Metal', (v) => (
+                  <>
+                    <span className={'sample ' + v} />
+                    {capital(v)} gold
+                  </>
+                ))}
+                {switcher('karat', 'Gold purity', (v) => v + 'K')}
+                <label className="field">
+                  Finish
+                  <span className="dropdown">
+                    <span className={'sample finish ' + d.finish} />
+                    {finishLabels[d.finish]}
+                    <ChevronDown />
+                    <select
+                      aria-label="Finish"
+                      value={d.finish}
+                      onChange={(e) => change({ finish: e.target.value as Design['finish'] })}
+                    >
+                      {choices.finish.map((v) => {
+                        const disabled = d.metal === 'white' && (v === 'medium' || v === 'brilliant')
+                        return (
+                          <option key={v} value={v} disabled={disabled}>
+                            {finishLabels[v]}
+                            {disabled
+                              ? ' (yellow gold only)'
+                              : v === 'natural'
+                                ? d.size === 'miniature'
+                                  ? ' (confirm price)'
+                                  : ' (+$45)'
+                                : v === 'brilliant'
+                                  ? ' (+$50)'
+                                  : ''}
+                          </option>
+                        )
+                      })}
+                    </select>
+                  </span>
+                </label>
+                {d.size === 'miniature' && d.finish === 'natural' && (
+                  <p className="divider-note">
+                    Confirm the Natural finish price. The catalog lists $20 for accessories and $45 for
+                    official rings, with no separate Miniature rate.
+                  </p>
+                )}
               </>
-            ))}
-            {d.stone === 'amethyst' &&
-              switcher('shade', 'Amethyst shade', (v) => (
-                <>
-                  <span className={'amethyst sample ' + v} />
-                  {capital(v)}
-                </>
-              ))}
-            <details>
+            )}
+            <SettingControls d={d} change={change} />
+            <details className="construction">
               <summary>
                 Construction{' '}
                 <span>
@@ -396,9 +521,9 @@ function App() {
                 'back',
                 'Back',
                 (v) => capital(v),
-                (v) => d.stone === 'amethyst' && v === 'closed',
+                (v) => (stone.transparent && v === 'closed') || (d.family === 'battle' && v === 'open'),
               )}
-              {d.stone === 'amethyst' && <p>Transparent amethyst requires an open back.</p>}
+              {stone.transparent && <p>This stone requires an open back.</p>}
               {switcher('palm', 'Palmside', (v) => capital(v) + (v === 'sculptured' ? ' +$55' : ''))}
             </details>
           </div>
@@ -409,14 +534,15 @@ function App() {
               onClick={() => setPanel('price')}
             >
               <span>
-                Estimated total <ChevronUp size={15} />
+                {quote.quote ? 'Known subtotal' : 'Estimated total'} <ChevronUp size={15} />
               </span>
-              <strong aria-live="polite">{money(price(d))}</strong>
+              <strong aria-live="polite">{money(quote.subtotal)}</strong>
+              {quote.quote && <span className="notice">Quote required</span>}
             </button>
             <button
               className="primary"
               onClick={() => {
-                setName(metalLabel(d) + ' · ' + stoneLabel(d))
+                setName(capital(d.size) + ' ' + metalLabel(d) + ' · ' + stoneLabel(d))
                 setPanel('save')
               }}
             >
@@ -428,20 +554,26 @@ function App() {
       </main>
       {panel === 'price' && (
         <Dialog title="Price breakdown" close={close}>
-          <p>Large official ring · Class of 2028</p>
-          {lineItems(d).map((row) => (
+          <p>
+            {capital(d.size)} · {styleName(d)} · Class of 2028
+          </p>
+          {quote.lines.map((row) => (
             <div key={row.name} className="item between">
               <span>
                 {row.name} <small>p. {row.page}</small>
               </span>
-              <b>{row.amount ? money(row.amount) : 'Included'}</b>
+              <b>
+                {row.amount === null ? 'Quote required' : row.amount ? money(row.amount) : 'Included'}
+              </b>
             </div>
           ))}
           <div className="item between">
-            <strong>Estimated total</strong>
-            <strong>{money(price(d))}</strong>
+            <strong>{quote.quote ? 'Known subtotal' : 'Estimated total'}</strong>
+            <strong>{money(quote.subtotal)}</strong>
           </div>
           <p>
+            {quote.quote &&
+              'An unconfirmed charge is excluded. Ask Herff Jones for a quote before relying on the total. '}
             Based on the Herff Jones Class of 2028 catalog. Gold prices may change. This independent
             preview estimates the ring only and excludes taxes and shipping.
           </p>
@@ -472,7 +604,10 @@ function App() {
                   onChange={(e) => setName(e.target.value)}
                 />
               </label>
-              <p>Saved in this browser. Keep a share link to reopen it on another device.</p>
+              <p>
+                Saved in this browser. Keep a share link to reopen it on another device.{' '}
+                {personal && 'Initials stay on this device unless you include them when sharing.'}
+              </p>
               <button className="primary" disabled={!name.trim()}>
                 <Bookmark />
                 Save design
@@ -495,6 +630,7 @@ function App() {
               <button
                 className="open"
                 onClick={() => {
+                  setPicking(false)
                   apply(s.design)
                   go('Perspective')
                   close()
@@ -504,7 +640,8 @@ function App() {
                 <div>
                   {s.name}
                   <small>
-                    {money(price(s.design))} · {finishLabels[s.design.finish]}
+                    {estimate(s.design).quote ? 'Quote required' : money(estimate(s.design).subtotal)} ·{' '}
+                    {finishLabels[s.design.finish]}
                   </small>
                 </div>
                 <ChevronRight />
@@ -534,6 +671,16 @@ function App() {
             {['localhost', '127.0.0.1'].includes(location.hostname) &&
               ' This local preview link works on this computer while the server is running.'}
           </p>
+          {personal && (
+            <label className="consent">
+              <input
+                type="checkbox"
+                checked={includeInitials}
+                onChange={(e) => setIncludeInitials(e.target.checked)}
+              />
+              Include my initials in the link
+            </label>
+          )}
           <input aria-label="Design link" readOnly value={link} onFocus={(e) => e.target.select()} />
           <button
             className="primary"
@@ -543,7 +690,7 @@ function App() {
                 close()
                 message('Link copied.')
               } catch {
-                ;(document.querySelector('dialog input') as HTMLInputElement)?.select()
+                ;(document.querySelector('dialog input[readonly]') as HTMLInputElement)?.select()
               }
             }}
           >

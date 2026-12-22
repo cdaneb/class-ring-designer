@@ -1,5 +1,5 @@
 import { parseDesign, serialize, price, type Design } from './catalog'
-export type Saved = { id: string; name: string; design: Design; total: number; image: string }
+export type Saved = { id: string; name: string; design: Design; total: number | null; image: string }
 
 function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -17,7 +17,7 @@ export async function library(action?: { add: Saved } | { remove: string }): Pro
     const store = txn.objectStore('designs')
     if (action && 'add' in action) {
       const d = action.add
-      store.put({ ...d, design: serialize(d.design), total: price(d.design) })
+      store.put({ ...d, design: serialize(d.design, true), total: price(d.design) })
     }
     if (action && 'remove' in action) store.delete(action.remove)
     const rows = store.getAll()

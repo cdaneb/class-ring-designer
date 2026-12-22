@@ -5,7 +5,14 @@ import { createGem } from './gem'
 import { createBezel, bezelShading } from './bezel'
 import { environment, metals } from './studio'
 import { views, type Shot, type Light } from '../viewOptions'
-import type { Design } from '../catalog'
+import { panelStone, type Design } from '../catalog'
+import { fitRing } from './fit'
+import { createDividers } from './dividers'
+import { createInset } from './inset'
+import { createPanel } from './panel'
+import { createCluster } from './cluster'
+import { createInlay } from './inlay'
+import { accentColor } from '../extras'
 
 const { Vector3: V, Quaternion: Q } = T
 // Direction to the camera, framing in millimeters, roll and target height.
@@ -173,6 +180,10 @@ export function createViewer(
     }
     if (
       !previous ||
+      d.divider !== previous.divider ||
+      (changeLight && !!d.divider) ||
+      d.size !== previous.size ||
+      d.family !== previous.family ||
       d.karat !== previous.karat ||
       d.metal !== previous.metal ||
       d.finish !== previous.finish ||
@@ -181,16 +192,53 @@ export function createViewer(
     ) {
       dispose(body)
       const m = metals(d)
-      bezelShading(m.recess)
+      bezelShading(m.recess, !d.divider)
       body = createBody(m, d.back === 'open', d.palm === 'sculptured')
-      body.add(createBezel(m.gold), createReliefs(m))
+      body.add(createBezel(m.gold, !d.divider), createReliefs(m))
+      if (d.divider) body.add(createDividers(d.divider, accentColor(d.divider), m.gold, env))
       scene.add(body)
     }
-    if (changeLight || !previous || d.stone !== previous.stone || d.shade !== previous.shade) {
+    if (
+      changeLight ||
+      !previous ||
+      JSON.stringify([d.mount, d.cluster, d.inlay, d.panel]) !==
+        JSON.stringify([previous.mount, previous.cluster, previous.inlay, previous.panel]) ||
+      d.stone !== previous.stone ||
+      d.cut !== previous.cut ||
+      d.size !== previous.size ||
+      d.back !== previous.back ||
+      ((panelStone(d) || d.mount || d.inlay || d.panel) &&
+        (d.karat !== previous.karat || d.metal !== previous.metal || d.finish !== previous.finish))
+    ) {
       dispose(gem)
-      gem = createGem(d.stone, d.shade, env)
+      const c = d.cluster
+      if (d.panel) {
+        const p = d.panel
+        const { gold } = metals({
+          ...d,
+          metal: p.style === 'domed' ? d.metal : p.white ? 'white' : 'yellow',
+        })
+        gem = createPanel(p.style, gold, env, accentColor(p.accent))
+        if (p.mark === 'english' || p.mark === 'antique') {
+          const ink = gold.clone()
+          ink.color.multiplyScalar(p.mark === 'english' ? 0.63 : 0.03)
+          ink.roughness = 0.34
+          gem.add(createInlay(p.initials, 'english', ink, 'domed'))
+        }
+      } else if (c) gem = createCluster(c.code, c.surround, c.center, env, d.back === 'open')
+      else gem = createGem(d.stone, d.cut, env, d.back === 'open', panelStone(d), metals(d).gold)
+      if (d.inlay) gem.add(createInlay(d.inlay.initials || 'A', d.inlay.font, metals(d).gold, d.stone))
+      if (d.mount) {
+        const m = d.mount
+        const [num, den] = m.weight.split('-').map(Number)
+        gem.add(
+          createInset(m.style, accentColor(m.inset), num / den, metals(d).gold, env, d.size, d.stone),
+        )
+      }
       scene.add(gem)
     }
+    floor.position.y = { large: -11.38, medium: -11.23, miniature: -10.93 }[d.size]
+    fitRing(body, gem, d.size)
     previous = d
     render()
     clearTimeout(thumbTimer)

@@ -1,0 +1,461 @@
+.jewel {
+  display: block;
+  flex: none;
+  width: 34px;
+  aspect-ratio: 88/104;
+  filter: drop-shadow(0 2px 1px #341e0d21);
+}
+.stone-controls {
+  margin-top: 22px;
+  font-size: 14px;
+}
+.stone-controls p,
+.picker-head p {
+  font-size: 12px;
+  margin: 10px 0 0;
+  line-height: 1.5;
+  color: #65645e;
+}
+.browse,
+.done,
+.chosen b {
+  color: #895e21;
+  font-weight: 750;
+  font-size: 13px;
+  gap: 3px;
+}
+.current-stone,
+.chosen button {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  gap: 11px;
+  font-size: 14px;
+}
+.current-stone {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  margin-top: 10px;
+  padding: 10px 13px;
+}
+.current-stone:hover {
+  border-color: #a7844e;
+}
+.current-stone b,
+.chosen b {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.current-stone small,
+.chosen small {
+  display: block;
+  font-weight: 500;
+  color: #646760;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.field.cuts {
+  margin-top: 15px;
+  font-size: 13px;
+}
+.cut-grid,
+.stone-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 9px;
+}
+.cut-grid button,
+.stone-grid button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.25;
+  padding: 10px 4px;
+  position: relative;
+}
+.cut-grid .jewel {
+  width: 25px;
+}
+.cut-grid small,
+.stone-grid small {
+  font-size: 11px;
+  color: #696a66;
+  font-weight: 500;
+}
+.cut-grid button[aria-pressed='true'],
+.stone-grid button[aria-pressed='true'] {
+  background: #fcf8ef;
+  border-color: #a7844e;
+  box-shadow: inset 0 0 0 0.45px #ae8850;
+}
+.cut-grid button:hover,
+.stone-grid button:hover {
+  border-color: #a7844e;
+}
+.stone-controls .supply {
+  margin: 10px 0 0;
+  border: none;
+}
+.supply summary {
+  font-size: 12px;
+  font-weight: 550;
+  padding: 5px 0;
+  display: inline-flex;
+}
+.supply label {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  gap: 8px;
+  cursor: pointer;
+  margin-top: 6px;
+}
+.supply input {
+  min-height: 0;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #966a2a;
+}
+.stone-controls .supply[open] {
+  padding-bottom: 0;
+}
+.picker {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  --pad: clamp(18px, 2.4vw, 42px);
+}
+.picker-head {
+  padding: 24px var(--pad) 13px;
+  border-bottom: 1px solid #eceae5;
+}
+.picker h2 {
+  margin-top: 18px;
+}
+.back {
+  font-size: 13px;
+}
+.picker-tools {
+  display: flex;
+  gap: 8px;
+  margin-top: 15px;
+}
+.picker-tools label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  position: relative;
+}
+.picker-tools label:first-child {
+  flex: 1;
+}
+.picker-tools label:last-child {
+  width: 43%;
+  max-width: 182px;
+}
+.picker-tools svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+.picker-tools label:last-child svg {
+  right: 10px;
+  left: auto;
+}
+.picker-tools input,
+.picker-tools select {
+  margin: 0;
+  width: 100%;
+  font-size: 13px;
+  border: 1px solid #d7d7d2;
+  border-radius: 8px;
+  min-height: 41px;
+  background: white;
+}
+.picker-tools input {
+  padding: 7px 8px 7px 37px;
+}
+.picker-tools select {
+  appearance: none;
+  padding: 7px 24px 7px 10px;
+  text-overflow: ellipsis;
+}
+.stone-scroll {
+  overflow: auto;
+  flex: 1;
+  scrollbar-width: thin;
+  padding: 0 var(--pad) 20px;
+  overscroll-behavior: contain;
+}
+.stone-scroll h3 {
+  font-size: 14px;
+  margin: 19px 0 12px;
+}
+.stone-grid .tick {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+}
+.stone-grid .jewel {
+  width: 44px;
+  margin-bottom: 5px;
+}
+.stone-grid button {
+  justify-content: flex-start;
+  padding: 14px 6px 11px;
+}
+.stone-grid b {
+  margin-top: auto;
+  padding-top: 2px;
+  color: #77613d;
+  font-size: 11px;
+}
+.chosen {
+  padding: 13px var(--pad);
+  border-top: 1px solid var(--border);
+}
+.chosen button {
+  font-size: 13px;
+  gap: 8px;
+}
+.chosen b {
+  font-size: 12px;
+}
+.stone-scroll > .browse {
+  margin-top: 28px;
+}
+.style-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: #775625;
+}
+.style-select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+.style-select:focus-within {
+  outline: 2px solid #966a2a;
+}
+.config .meta {
+  display: flex;
+  flex-wrap: wrap;
+}
+.config .meta i {
+  flex: none;
+}
+.total .price .notice {
+  color: #86470b;
+  font-size: 11px;
+}
+@media (max-width: 900px) {
+  .picker-head {
+    padding-block: 12px 8px;
+  }
+  .picker h2,
+  .picker-head p {
+    display: none;
+  }
+  .picker-tools {
+    margin-top: 10px;
+  }
+  .stone-scroll h3 {
+    margin-block: 10px 8px;
+    font-size: 12px;
+  }
+  .chosen {
+    padding-block: 8px;
+  }
+  .chosen .jewel {
+    width: 25px;
+  }
+  .stone-grid .jewel {
+    width: 33px;
+  }
+  .stone-grid button {
+    font-size: 11px;
+    padding: 8px 6px;
+  }
+  .config .meta {
+    font-size: 12px;
+  }
+  .current-stone {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .current-stone b {
+    font-size: 10px;
+  }
+}
+@media (max-height: 655px) and (max-width: 900px) {
+  .picker {
+    height: 72dvh;
+    min-height: 355px;
+    flex: auto;
+  }
+}
+.accents {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+.accents + details {
+  margin-top: 0;
+}
+.accents label {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  min-width: 0;
+  margin-top: 14px;
+}
+.accents select {
+  width: 100%;
+  display: block;
+  padding: 10px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  font-size: 13px;
+  font-weight: 550;
+  margin-top: 6px;
+}
+.accents .pair {
+  display: flex;
+  gap: 10px;
+}
+.accents .pair label {
+  flex: 1;
+}
+.accents p {
+  line-height: 1.6;
+}
+summary > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 52%;
+}
+.accents > label:nth-child(2) {
+  margin-top: 0;
+}
+
+.options.top-type {
+  border-radius: 9px;
+  background: #f2f2ee;
+  padding: 4px;
+  gap: 2px;
+  margin-top: 18px;
+}
+.options.top-type button {
+  border: 0;
+  min-height: 33px;
+  font-size: 12px;
+  border-radius: 7px;
+  padding: 6px 4px;
+  color: #68685f;
+}
+.options.top-type button[aria-pressed='true'] {
+  background: #fff;
+  box-shadow: 0 1px 4px #312b1e24;
+  color: #422f17;
+}
+.top-type + .stone-controls {
+  margin-top: 17px;
+}
+.accents input {
+  width: 100%;
+  margin-top: 6px;
+  font-size: 14px;
+  min-height: 39px;
+}
+.designs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.accents .options button {
+  font-size: 12px;
+  min-height: 40px;
+  padding: 6px;
+}
+label.consent {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+label.consent input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  accent-color: #895e21;
+}
+@media (max-width: 380px) {
+  .options.top-type button {
+    font-size: 11px;
+  }
+  .accents .options {
+    gap: 4px;
+  }
+  .accents .options button {
+    padding: 4px;
+    font-size: 11px;
+  }
+}
+.accents .layouts button {
+  flex-direction: row;
+  gap: 9px;
+  min-height: 65px;
+}
+.layouts .jewel {
+  width: 33px;
+}
+.layouts small {
+  display: block;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.accents .between small {
+  color: #65645e;
+}
+.divider-note {
+  font-size: 12px;
+  color: #675333;
+  line-height: 1.5;
+  margin-top: 9px;
+}
+.item b {
+  flex: none;
+  white-space: nowrap;
+}
+.item {
+  gap: 10px;
+}
+@media (max-width: 470px) {
+  .accents .layouts button {
+    gap: 5px;
+  }
+  .accents .layouts:not(.designs) button {
+    flex-direction: column;
+  }
+  .accents .layouts button .jewel {
+    width: 27px;
+  }
+  .item b {
+    font-size: 12px;
+  }
+  .item {
+    font-size: 13px;
+  }
+}

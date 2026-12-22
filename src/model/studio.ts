@@ -92,11 +92,13 @@ export function environment(mode: Light) {
 export function metals(d: Design) {
   const bright = d.finish === 'brilliant'
   const color =
-    d.metal === 'white'
-      ? 0xe8e5df
-      : bright
-        ? 0xffc251
-        : { 10: 0xf0ce90, 14: 0xffc166, 18: 0xffb64d }[d.karat]
+    d.family === 'battle'
+      ? 0xbac0c5
+      : d.metal === 'white'
+        ? 0xe8e5df
+        : bright
+          ? 0xffc251
+          : { 10: 0xf0ce90, 14: 0xffc166, 18: 0xffb64d }[d.karat]
   const surface = (rgb: number, roughness: number, metalness = 1) =>
     new THREE.MeshStandardMaterial({ color: rgb, roughness, metalness })
   const gold = surface(color, bright ? 0.135 : 0.208)

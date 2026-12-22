@@ -1,6 +1,6 @@
 # Class of 2028 | Catalog price register
 
-Working transcription for the [configurator plan](West-Point-2028-Plan.md). All figures are USD. Use the Class of 2028 printed prices for estimates. Page 5 warns that gold prices may change at the close of ordering. This is a first reading, pending independent verification before launch.
+Working transcription for the [configurator plan](West-Point-2028-Plan.md). All figures are USD. Use the Class of 2028 printed prices for estimates. Page 5 warns that gold prices may change at the close of ordering. The single stones, settings, dividers and cluster tables have been checked against the supplied photographs. Entries marked for confirmation still need a vendor quote.
 
 ## Base prices · pages 4–6 and 15
 
@@ -74,7 +74,7 @@ Prices are for the pair. Stars are standard.
 
 ## Cluster settings · pages 12–13
 
-Both tables include a synthetic center. Do not add another standard center stone. The star sapphire footnote lists $221 extra. Confirm its exact scope before using it.
+Both tables include a synthetic center. Do not add another standard center stone. The star sapphire footnote lists $221 extra. Only the CZ table carries the corresponding mark. The studio applies it to the CZ table and requests a quote for the diamond version.
 
 | Style | Code | Diamond 10KW | 14KW | 18KW | CZ 10KW | 14KW | 18KW |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -125,8 +125,8 @@ Money clip $195 sterling. Tie clip $175 sterling or sterling with vermeil. Woode
 
 ## Confirmation list before releasing estimates
 
-1. Recheck every figure from the original photographs, especially unusual size differences for Lapis Lazuli, Green Tourmaline, Medium 1/5 CT CZ and Miniature metal panels. Preserve printed values pending correction.
-2. Confirm charges for a second engraving line, facsimile, custom crest, antique lettering and alternate onyx cuts. Confirm Battle and Miniature eligibility for finishes, engraving and other upgrades.
+1. The source photos confirm unusual size differences for Lapis Lazuli, Green Tourmaline, Medium 1/5 CT CZ and Miniature metal panels. Preserve printed values unless Herff Jones gives a correction.
+2. Confirm charges for a second engraving line, facsimile, custom crest, antique lettering and alternate onyx cuts. Confirm Battle and Miniature eligibility for finishes, engraving and other upgrades. The Natural finish lists $20 for accessories and $45 for official rings. The Miniature table omits the rate, so the studio leaves it out of the known subtotal.
 3. Confirm the allowed cut and host combinations for inlays and inset stones, exact divider sizes, and how to apply the supplied-stone fee. Verify which natural stones require an open back when transparency varies.
 4. Verify cluster metal pairings, genuine center pricing, $221 supplement, decorative panel accent sizes and which stones are included. Do not extrapolate SI1 discounts to multi-stone settings.
 5. Confirm accessory stone sizing, gift engraving and finish eligibility, current gold adjustments and any additional order fees. Keep missing charges visible in the estimate.
