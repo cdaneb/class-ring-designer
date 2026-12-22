@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1 --port 5175",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4175",
-    "test:browser": "node tests/browser.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/engraving-browser.mjs",
     "format": "prettier --write src tests vite.config.ts"
   },
   "keywords": [],

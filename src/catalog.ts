@@ -1,5 +1,14 @@
 // Edition: Herff Jones USMA Class of 2028. Amounts in whole USD.
 // Position in the size tuples is always Large, Medium, Miniature.
+import { normalizeGift, giftLines, encodeGifts, decodeGift, type Gift } from './gifts.ts'
+import {
+  cleanEngraving,
+  engravingPrice,
+  engravingTag,
+  parseEngraving,
+  type Engraving,
+  type Artwork,
+} from './personalization.ts'
 import { extraLines, acceptsMount, dividerOptions, carats, insetOptions, type Mount } from './extras.ts'
 import { normalizePanel, panelNames, panelLines, type Panel } from './panels.ts'
 import { clusterPrice, codesFor, type Cluster } from './clusterPrices.ts'
@@ -26,6 +35,16 @@ export type Design = { -readonly [K in keyof typeof choices]: (typeof choices)[K
   cluster?: Cluster
   inlay?: Inlay
   panel?: Panel
+  engraving?: Engraving
+  artwork?: Artwork
+  gifts?: Gift[]
+  fitNote?: string
+  rings?: AdditionalRing[]
+}
+export type AdditionalRing = { item: Design; quantity: number }
+export function startRing(family: Design['family']): AdditionalRing {
+  const item = normalize({ ...initial, family, size: family === 'battle' ? 'large' : 'miniature' })
+  return { item, quantity: 1 }
 }
 export const initial: Design = {
   family: 'gold',
@@ -124,6 +143,26 @@ export function normalize(input: Design): Design {
     if (m.inset !== 'diamond') m.grade = 'VS1'
     d.mount = m
   }
+  // Only one level of additional rings. This keeps each item's constraints,
+  // fees and private fields independent of the primary ring.
+  if (d.rings?.length) {
+    d.rings = d.rings.map(({ item, quantity }) => ({
+      item: normalize({
+        ...item,
+        rings: undefined,
+        gifts: undefined,
+        size: item.family === 'gold' ? 'miniature' : item.size,
+      }),
+      quantity: Number.isSafeInteger(quantity) && quantity > 0 && quantity <= 9999 ? quantity : 1,
+    }))
+  } else delete d.rings
+  if (d.fitNote) d.fitNote = d.fitNote.slice(0, 60)
+  else delete d.fitNote
+  if (d.gifts?.length) d.gifts = d.gifts.map(normalizeGift)
+  else delete d.gifts
+  if (d.engraving) d.engraving = cleanEngraving(d.engraving, d)
+  else delete d.engraving
+  if (!d.artwork || d.panel?.mark !== 'custom') delete d.artwork
   return d
 }
 export function selectStone(d: Design, next: Stone): Design {
@@ -150,6 +189,7 @@ export interface Line {
   name: string
   amount: number | null
   page: number
+  section?: string
 }
 export const sizeIndex = (d: Design) => choices.size.indexOf(d.size)
 export function stoneCharge(d: Design): Line {
@@ -162,7 +202,7 @@ export function stoneCharge(d: Design): Line {
   if (s.page === 7) return { name, page: 7, amount: d.cut === 'imperial' || d.cut === 'smooth' ? 0 : 62 }
   return { name, page: s.page, amount: s.costs[sizeIndex(d)] }
 }
-export function lineItems(input: Design): Line[] {
+export function ringLines(input: Design): Line[] {
   const d = normalize(input)
   const size = sizeIndex(d)
   const base = {
@@ -225,7 +265,21 @@ export function lineItems(input: Design): Line[] {
   if (d.stone === 'onyx' && d.cut !== 'smooth' && d.source === 'catalog')
     rows.push({ name: 'Confirm onyx cut charge', page: 9, amount: null })
   rows.push({ name: capital(d.palm) + ' palmside', amount: d.palm === 'smooth' ? 0 : 55, page: 5 })
-  return rows.concat(extraLines(d))
+  return rows.concat(extraLines(d), engravingPrice(d))
+}
+export function lineItems(d: Design): Line[] {
+  const items = normalize(d)
+  const additional = (items.rings ?? []).flatMap(({ item, quantity }, i) =>
+    ringLines(item).map((row, j) => ({
+      ...row,
+      amount: row.amount === null ? null : row.amount * quantity,
+      name: j
+        ? row.name
+        : (quantity > 1 ? quantity + ' × ' : '') + styleName(item) + ' ' + (i + 1) + ' · ' + row.name,
+      section: j ? undefined : styleName(item),
+    })),
+  )
+  return ringLines(items).concat((items.gifts ?? []).flatMap(giftLines), additional)
 }
 export function estimate(d: Design) {
   const lines = lineItems(d)
@@ -247,7 +301,7 @@ const fields: (keyof typeof choices)[] = [
   'palm',
   'source',
 ]
-export function serialize(d: Design, includeInitials = false) {
+export function serialize(d: Design, includeInitials = false): string {
   const url = '#v2/' + fields.map((k) => d[k]).join('/')
   const m = d.mount
   const c = d.cluster
@@ -260,6 +314,7 @@ export function serialize(d: Design, includeInitials = false) {
         p.accent,
         p.mark,
         includeInitials ? p.initials : '_'.repeat(p.initials.length),
+        ...(p.karat ? [p.karat] : []),
       ].join('/')
     : c
       ? '~cluster/' + [c.code, c.surround, c.karat].join('/')
@@ -270,15 +325,54 @@ export function serialize(d: Design, includeInitials = false) {
     url +
     (d.divider || m ? '/' + (d.divider ?? 'stars') : '') +
     (m ? '/' + [m.style, m.inset, m.weight, m.grade].join('/') : '') +
-    special
+    special +
+    engravingTag(d.engraving) +
+    encodeGifts(d.gifts) +
+    (d.rings ?? [])
+      .map(
+        ({ item, quantity }) =>
+          '*' +
+          quantity +
+          '.' +
+          serialize({ ...item, rings: undefined, gifts: undefined }, includeInitials).slice(4),
+      )
+      .join('')
   )
 }
 export function parseDesign(hash: string): Design | null {
   if (typeof hash !== 'string') return null
-  const chunks = hash.split('~')
+  const [base, ...extraRings] = hash.split('*')
+  if (extraRings.length) {
+    if (!base.startsWith('#v2/')) return null
+    const result = parseDesign(base)
+    if (!result) return null
+    result.rings = []
+    for (const part of extraRings) {
+      const split = part.indexOf('.')
+      if (split < 1 || split > 4 || part.includes('+')) return null
+      const quantity = Number(part.slice(0, split))
+      const item = parseDesign('#v2/' + part.slice(split + 1))
+      if (
+        !item ||
+        item.gifts ||
+        item.rings ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > 9999 ||
+        (item.family === 'gold' && item.size !== 'miniature')
+      )
+        return null
+      result.rings.push({ quantity, item })
+    }
+    return serialize(result, true) === hash ? result : null
+  }
+  const [ring, ...items] = hash.split('+')
+  const [main, engraving] = ring.split('!')
+  const chunks = main.split('~')
   if (chunks.length > 2) return null
   const [version, ...v] = chunks[0].split('/')
   if (version === '#v1') {
+    if (engraving !== undefined || items.length) return null
     const [k, m, f, s, shade, back, palm] = v
     if (
       chunks.length !== 1 ||
@@ -317,7 +411,7 @@ export function parseDesign(hash: string): Design | null {
     result.mount = { style, inset, weight, grade } as Mount
   }
   if (chunks.length === 2) {
-    const [kind, a, b, k, mark, letters] = chunks[1].split('/')
+    const [kind, a, b, k, mark, letters, panelKarat] = chunks[1].split('/')
     if (
       kind === 'panel' &&
       Object.hasOwn(panelNames, a) &&
@@ -327,6 +421,11 @@ export function parseDesign(hash: string): Design | null {
       /^(?:[A-Z]{0,3}|_{1,3})$/.test(letters)
     ) {
       result.panel = { style: a, white: b === 'white', accent: k, mark, initials: letters } as Panel
+      if (panelKarat) {
+        const karat = choices.karat.find((k) => String(k) === panelKarat)
+        if (!karat) return null
+        result.panel.karat = karat
+      }
     } else if (kind === 'cluster' && (b === 'diamond' || b === 'cz')) {
       const karat = choices.karat.find((n) => String(n) === k)
       if (!karat) return null
@@ -339,6 +438,19 @@ export function parseDesign(hash: string): Design | null {
     ) {
       result.inlay = { font: a as Inlay['font'], initials: b }
     } else return null
+  }
+  if (engraving !== undefined) {
+    const e = parseEngraving(engraving)
+    if (!e) return null
+    result.engraving = e
+  }
+  if (items.length) {
+    result.gifts = []
+    for (const item of items) {
+      const gift = decodeGift(item)
+      if (!gift) return null
+      result.gifts.push(gift)
+    }
   }
   return serialize(normalize(result), true) === hash ? result : null
 }

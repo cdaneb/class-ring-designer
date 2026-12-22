@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  ArrowLeft,
   Bookmark,
+  Gift,
   Camera,
   Check,
   ChevronDown,
@@ -30,6 +32,7 @@ import {
   initial,
   estimate,
   styleName,
+  startRing,
   measurements,
   metalLabel,
   money,
@@ -47,8 +50,21 @@ import type { createViewer } from './model/viewer'
 import { views, lighting, type Shot, type Light } from './viewOptions'
 import { getStone } from './stones'
 import { SettingControls } from './SettingControls'
+import { InsideControls } from './PersonalizationControls'
+import { miniLimit } from './personalization'
 import { TopControls } from './TopControls'
 import { StonePicker } from './StonePicker'
+import {
+  GiftEditor,
+  GiftsList,
+  Quantity,
+  previewRing,
+  previewDesign,
+  type Editor,
+  type RingEditor,
+} from './GiftControls'
+import { giftNames } from './gifts'
+const giftViews = ['Overview', 'Front', 'Right', 'Left', 'Back', 'Detail']
 
 type Panel = 'price' | 'save' | 'library' | 'share'
 function IconButton({
@@ -92,10 +108,57 @@ function Dialog({ title, close, children }: { title: string; close: () => void; 
     </dialog>
   )
 }
+function differentPrivateFields(a: Design, b?: Design): boolean {
+  return (
+    !b ||
+    a.fitNote !== b.fitNote ||
+    a.artwork !== b.artwork ||
+    a.engraving?.image !== b.engraving?.image ||
+    a.engraving?.line1 !== b.engraving?.line1 ||
+    a.engraving?.line2 !== b.engraving?.line2 ||
+    !!a.gifts?.some(
+      (g, i) => g.initials !== b.gifts?.[i]?.initials || g.photo !== b.gifts?.[i]?.photo,
+    ) ||
+    !!a.rings?.some(({ item }, i) => differentPrivateFields(item, b.rings?.[i]?.item))
+  )
+}
+function hasInitials(d: Design) {
+  return !!(d.inlay?.initials || d.panel?.initials?.replaceAll('_', ''))
+}
 function App() {
-  const [d, setDesign] = useState(() => parseDesign(location.hash) ?? initial)
+  const [master, setDesign] = useState(() => parseDesign(location.hash) ?? initial)
   const [picking, setPicking] = useState(false)
-  const quote = estimate(d)
+  const [shopping, setShopping] = useState(false)
+  const [edit, setEdit] = useState<Editor>()
+  const [openBox, setBox] = useState(false)
+  const [extra, setExtra] = useState<RingEditor>()
+  const d = extra?.item ?? master
+  const draft = extra ?? edit
+  const preview = extra ? previewRing(master, extra) : edit ? previewDesign(master, edit) : master
+  const quote = estimate(preview)
+  const ring = estimate({ ...master, gifts: undefined, rings: undefined })
+  const itemCount = [...(master.gifts ?? []), ...(master.rings ?? [])].reduce(
+    (total, item) => total + item.quantity,
+    0,
+  )
+  function selectGift(next?: Editor) {
+    if (next?.gift.kind !== edit?.gift.kind) {
+      setBox(false)
+      setShot('Perspective')
+    }
+    setEdit(next)
+  }
+  function editRing(next?: RingEditor) {
+    setPicking(false)
+    setExtra(next)
+    go('Perspective')
+  }
+  function shop(open: boolean) {
+    if (extra) editRing()
+    setPicking(false)
+    selectGift()
+    setShopping(open)
+  }
   const stone = getStone(d.stone)
   const [shot, setShot] = useState<Shot | null>('Perspective')
   const [light, setLight] = useState<Light>('Studio')
@@ -117,18 +180,21 @@ function App() {
     timer.current = window.setTimeout(() => setStatus(''), 3300)
   }
   const [includeInitials, setIncludeInitials] = useState(false)
-  const personal = d.inlay?.initials || d.panel?.initials?.replaceAll('_', '')
-  const link = location.href.split('#')[0] + serialize(d, includeInitials)
+  const personal = hasInitials(preview) || preview.rings?.some(({ item }) => hasInitials(item))
+  const link = location.href.split('#')[0] + serialize(preview, includeInitials)
   const close = () => setPanel(undefined)
-  function go(view: Shot) {
-    api.current?.go(view)
+  function go(view: Shot, inscription?: boolean) {
+    api.current?.go(view, inscription)
     setShot(view)
   }
   const past = useRef<Design[]>([]),
     future = useRef<Design[]>([])
   function apply(next: Design, record = true) {
-    if (record && serialize(d, true) !== serialize(next, true)) {
-      past.current = [...past.current.slice(-49), d]
+    if (
+      record &&
+      (serialize(master, true) !== serialize(next, true) || differentPrivateFields(master, next))
+    ) {
+      past.current = [...past.current.slice(-49), master]
       future.current = []
     }
     setDesign(next)
@@ -150,6 +216,22 @@ function App() {
   }
   function change(patch: Partial<Design>) {
     const next = normalize({ ...d, ...patch })
+    if (
+      d.engraving &&
+      next.engraving &&
+      !miniLimit(d) &&
+      miniLimit(next) &&
+      (d.engraving.line2 || d.engraving.line1 !== next.engraving.line1)
+    ) {
+      if (
+        !confirm(
+          'Miniature rings take 12 characters total. Change size and keep only the first 12 characters of line one?',
+        )
+      )
+        return
+    }
+    if (d.artwork && !next.artwork && !Object.hasOwn(patch, 'artwork'))
+      message('This option removes the artwork. Use Undo to restore it.')
     if (patch.metal === 'white' && d.finish !== next.finish)
       message('White gold uses Dark Antique or Natural. Switched to Dark Antique.')
     if (stone !== getStone(next.stone) && next.back === 'open' && d.back === 'closed')
@@ -173,14 +255,20 @@ function App() {
       message('This option removes the gold inlay and its charge.')
     if (d.divider && !next.divider && !Object.hasOwn(patch, 'divider'))
       message('This style removes the divider stones and their charge.')
-    apply(next)
+    if (extra) setExtra({ ...extra, item: next })
+    else apply(next)
+    if (patch.artwork) go('Top')
   }
   function delta(patch: Partial<Design>) {
-    const n = estimate({ ...d, ...patch }).subtotal - quote.subtotal
+    const n = estimate({ ...d, ...patch }).subtotal - estimate(d).subtotal
     return n === 0 ? '' : (n > 0 ? '+' : '−') + money(Math.abs(n))
   }
   function reset() {
-    setPicking(false)
+    if (extra) {
+      editRing({ ...startRing(d.family), index: extra.index })
+      return
+    }
+    shop(false)
     apply(initial)
     go('Perspective')
     setLight('Studio')
@@ -208,14 +296,30 @@ function App() {
         past.current = []
         future.current = []
         setPicking(false)
+        setEdit(undefined)
+        setShopping(false)
+        setExtra(undefined)
+        setBox(false)
+        setShot('Perspective')
+        api.current?.go('Perspective')
         setDesign(value)
       } else if (location.hash) message('This design link is invalid.')
     }
     hash()
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (!document.querySelector('dialog[open]') && !document.querySelector('.full'))
+        if (!document.querySelector('dialog[open]') && !document.querySelector('.full')) {
           setPicking(false)
+          if (document.querySelector('.gift-editor')) {
+            setEdit(undefined)
+            setBox(false)
+            setShot('Perspective')
+          } else if (document.querySelector('.extra-ring:not([hidden])')) {
+            setExtra(undefined)
+            api.current?.go('Perspective')
+            setShot('Perspective')
+          } else if (!document.querySelector('.extra-ring')) setShopping(false)
+        }
         setFull(false)
       }
     }
@@ -229,8 +333,8 @@ function App() {
     }
   }, [])
   useEffect(() => {
-    if (ready) api.current?.update(d, light)
-  }, [ready, d, light])
+    if (ready) api.current?.update(d, light, edit?.gift, openBox)
+  }, [ready, d, light, edit, openBox])
   async function save() {
     if (!name.trim()) return
     try {
@@ -253,7 +357,8 @@ function App() {
     if (image) {
       const a = document.createElement('a')
       a.href = image
-      a.download = 'West-Point-2028-' + (d.panel?.style ?? d.cluster?.code ?? d.stone) + '.png'
+      a.download =
+        'West-Point-2028-' + (edit?.gift.kind ?? d.panel?.style ?? d.cluster?.code ?? d.stone) + '.png'
       a.click()
     }
   }
@@ -302,9 +407,21 @@ function App() {
           <span>Class of 2028</span>
         </div>
         <nav>
-          <button onClick={() => setPanel('library')}>
+          <button
+            className="shop"
+            aria-label="Accessories"
+            title="Accessories"
+            aria-pressed={shopping}
+            onClick={() => shop(!shopping)}
+          >
+            <Gift />
+            <span>Accessories</span>
+            {itemCount > 0 && <b>{itemCount}</b>}
+          </button>
+          <button className="my-designs" aria-label="My designs" onClick={() => setPanel('library')}>
             <Bookmark />
-            My designs{saved.length > 0 && <b>{saved.length}</b>}
+            <span>My designs</span>
+            {saved.length > 0 && <b>{saved.length}</b>}
           </button>
           <button
             className="outline"
@@ -320,7 +437,10 @@ function App() {
         </nav>
       </header>
       <main>
-        <section aria-label="Interactive ring" className={'studio ' + (full ? 'full ' : '') + light}>
+        <section
+          aria-label={edit ? 'Interactive accessory' : 'Interactive ring'}
+          className={'studio ' + (full ? 'full ' : '') + light}
+        >
           <div className="tools between">
             <label className="light" hidden={failure}>
               <Sun />
@@ -337,7 +457,7 @@ function App() {
               </select>
             </label>
             <div className="row">
-              {(past.current.length > 0 || future.current.length > 0) && (
+              {!draft && (past.current.length > 0 || future.current.length > 0) && (
                 <>
                   <button
                     className="icon-btn"
@@ -360,7 +480,10 @@ function App() {
                 </>
               )}
               {ready && (
-                <IconButton label="Download ring image" click={download}>
+                <IconButton
+                  label={edit ? 'Download accessory image' : 'Download ring image'}
+                  click={download}
+                >
                   <Camera />
                 </IconButton>
               )}
@@ -373,7 +496,11 @@ function App() {
             <canvas
               ref={canvas}
               tabIndex={0}
-              aria-label="3D ring. Drag or use arrow keys to rotate. Scroll, pinch or use plus and minus to zoom."
+              aria-label={
+                '3D ' +
+                (edit ? giftNames[edit.gift.kind] : 'ring') +
+                '. Drag or use arrow keys to rotate. Scroll, pinch or use plus and minus to zoom.'
+              }
             />
             {!ready && (
               <div className="placeholder">
@@ -404,7 +531,7 @@ function App() {
               {views.map((v, i) => (
                 <button key={v} aria-pressed={shot === v} disabled={!ready} onClick={() => go(v)}>
                   <span>{images[i] && <img alt="" src={images[i]} />}</span>
-                  {i === 0 ? 'Overview' : v}
+                  {edit ? giftViews[i] : i === 0 ? 'Overview' : v}
                 </button>
               ))}
             </div>
@@ -412,7 +539,37 @@ function App() {
         </section>
         <aside inert={full}>
           {picking && <StonePicker d={d} change={change} close={() => setPicking(false)} />}
-          <div className="config" hidden={picking}>
+          {shopping &&
+            !extra &&
+            (edit ? (
+              <GiftEditor
+                edit={edit}
+                setEdit={selectGift}
+                open={openBox}
+                toggle={() => setBox(!openBox)}
+                turn={() => go('Inside')}
+              />
+            ) : (
+              <GiftsList
+                d={master}
+                choose={selectGift}
+                exit={() => shop(false)}
+                remove={(i) => change({ gifts: master.gifts?.filter((_, j) => j !== i) })}
+                addRing={editRing}
+                removeRing={(i) => change({ rings: master.rings?.filter((_, j) => j !== i) })}
+              />
+            ))}
+          <div
+            key={extra ? 'extra' : 'primary'}
+            className={'config' + (extra ? ' extra-ring' : '')}
+            hidden={picking || (shopping && !extra)}
+          >
+            {extra && (
+              <button className="back" onClick={() => editRing()}>
+                <ArrowLeft />
+                Accessories
+              </button>
+            )}
             <div className="between heading">
               <h1>{styleName(d)}</h1>
               <button className="reset" onClick={reset}>
@@ -421,44 +578,72 @@ function App() {
               </button>
             </div>
             <div className="meta">
-              <label className="style-select">
-                {d.family === 'gold' ? 'Gold' : 'Ultrium'}
-                <ChevronDown size={14} />
-                <select
-                  aria-label="Ring family"
-                  value={d.family}
-                  onChange={(e) =>
-                    change(
-                      e.target.value === 'battle'
-                        ? { family: 'battle' }
-                        : { family: 'gold', metal: 'yellow' },
-                    )
-                  }
-                >
-                  <option value="gold">Gold · Class ring</option>
-                  <option value="battle">Ultrium · Battle ring</option>
-                </select>
-              </label>
+              {extra ? (
+                <span>{d.family === 'gold' ? 'Gold' : 'Ultrium'}</span>
+              ) : (
+                <label className="style-select">
+                  {d.family === 'gold' ? 'Gold' : 'Ultrium'}
+                  <ChevronDown size={14} />
+                  <select
+                    aria-label="Ring family"
+                    value={d.family}
+                    onChange={(e) =>
+                      change(
+                        e.target.value === 'battle'
+                          ? { family: 'battle' }
+                          : { family: 'gold', metal: 'yellow' },
+                      )
+                    }
+                  >
+                    <option value="gold">Gold · Class ring</option>
+                    <option value="battle">Ultrium · Battle ring</option>
+                  </select>
+                </label>
+              )}
               <i />
-              <label className="style-select">
-                {capital(d.size)}
-                <ChevronDown size={14} />
-                <select
-                  aria-label="Ring style size"
-                  value={d.size}
-                  onChange={(e) => change({ size: e.target.value as Design['size'] })}
-                >
-                  {choices.size.map((v) => (
-                    <option key={v} value={v}>
-                      {capital(v)}
-                      {v === 'miniature' && d.family === 'gold' ? ' accessory' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {extra && d.family === 'gold' ? (
+                <span>Miniature</span>
+              ) : (
+                <label className="style-select">
+                  {capital(d.size)}
+                  <ChevronDown size={14} />
+                  <select
+                    aria-label="Ring style size"
+                    value={d.size}
+                    onChange={(e) => change({ size: e.target.value as Design['size'] })}
+                  >
+                    {choices.size.map((v) => (
+                      <option key={v} value={v}>
+                        {capital(v)}
+                        {v === 'miniature' && d.family === 'gold' ? ' accessory' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <i />
               {measurements[d.size]} mm
             </div>
+            {extra && (
+              <div className="gift-editor accents">
+                <Quantity
+                  value={extra.quantity}
+                  update={(value) =>
+                    setExtra({
+                      ...extra,
+                      quantity: Number.isSafeInteger(value) && value > 0 && value <= 9999 ? value : 1,
+                    })
+                  }
+                />
+                <div className="item between">
+                  <span>{estimate(d).quote ? 'Known subtotal per ring' : 'Price per ring'}</span>
+                  <b>
+                    {money(estimate(d).subtotal)}
+                    {estimate(d).quote ? ' + quote' : ''}
+                  </b>
+                </div>
+              </div>
+            )}
             <TopControls d={d} change={change} browse={() => setPicking(true)} />
             {d.family === 'gold' && (
               <>
@@ -525,7 +710,32 @@ function App() {
               )}
               {stone.transparent && <p>This stone requires an open back.</p>}
               {switcher('palm', 'Palmside', (v) => capital(v) + (v === 'sculptured' ? ' +$55' : ''))}
+              <label className="field fit-note">
+                Finger size note · Optional
+                <input
+                  type="text"
+                  aria-label="Finger size note"
+                  autoComplete="off"
+                  maxLength={60}
+                  value={d.fitNote ?? ''}
+                  onChange={(e) => change({ fitNote: e.target.value })}
+                  placeholder="Size and hand"
+                />
+              </label>
+              <p>
+                Saved in this browser only. Confirm your fit with Herff Jones. This note leaves the model
+                and estimate unchanged.
+              </p>
             </details>
+            <InsideControls d={d} change={change} inspect={() => go('Inside', true)} />
+            {!extra && (
+              <button className="visit-gifts" onClick={() => shop(true)}>
+                <Gift />
+                <strong>Accessories</strong>
+                <span>{itemCount ? itemCount + ' selected' : 'Gifts & keepsakes'}</span>
+                <ChevronRight />
+              </button>
+            )}
           </div>
           <div className="total between">
             <button
@@ -534,48 +744,95 @@ function App() {
               onClick={() => setPanel('price')}
             >
               <span>
-                {quote.quote ? 'Known subtotal' : 'Estimated total'} <ChevronUp size={15} />
+                {draft ? 'With this item' : quote.quote ? 'Known subtotal' : 'Estimated total'}{' '}
+                <ChevronUp size={15} />
               </span>
               <strong aria-live="polite">{money(quote.subtotal)}</strong>
               {quote.quote && <span className="notice">Quote required</span>}
             </button>
-            <button
-              className="primary"
-              onClick={() => {
-                setName(capital(d.size) + ' ' + metalLabel(d) + ' · ' + stoneLabel(d))
-                setPanel('save')
-              }}
-            >
-              <Bookmark />
-              Save design
-            </button>
+            {draft ? (
+              <button
+                className="primary add-gift"
+                onClick={() => {
+                  apply(normalize(preview))
+                  if (extra) editRing()
+                  else selectGift()
+                  message(draft.index === undefined ? 'Added to estimate.' : 'Estimate updated.')
+                }}
+              >
+                {draft.index === undefined ? (
+                  <>
+                    <Plus />
+                    Add to estimate
+                  </>
+                ) : (
+                  <>
+                    <Check />
+                    Update item
+                  </>
+                )}
+              </button>
+            ) : (
+              <button
+                className="primary"
+                onClick={() => {
+                  setName(capital(d.size) + ' ' + metalLabel(d) + ' · ' + stoneLabel(d))
+                  setPanel('save')
+                }}
+              >
+                <Bookmark />
+                Save design
+              </button>
+            )}
           </div>
         </aside>
       </main>
       {panel === 'price' && (
         <Dialog title="Price breakdown" close={close}>
           <p>
-            {capital(d.size)} · {styleName(d)} · Class of 2028
+            {capital(master.size)} · {styleName(master)} · Class of 2028
           </p>
-          {quote.lines.map((row) => (
-            <div key={row.name} className="item between">
-              <span>
-                {row.name} <small>p. {row.page}</small>
-              </span>
-              <b>
-                {row.amount === null ? 'Quote required' : row.amount ? money(row.amount) : 'Included'}
-              </b>
+          {quote.lines.map((row, i) => (
+            <div key={i + row.name}>
+              {i === ring.lines.length && (
+                <>
+                  <div className="item between">
+                    <strong>{ring.quote ? 'Known ring subtotal' : 'Ring subtotal'}</strong>
+                    <strong>{money(ring.subtotal)}</strong>
+                  </div>
+                  <h3>Accessories{draft ? ' · including preview' : ''}</h3>
+                </>
+              )}
+              <div className={'item between' + (row.section ? ' new-ring' : '')}>
+                <span>
+                  {row.name} <small>p. {row.page}</small>
+                </span>
+                <b>
+                  {row.amount === null ? 'Quote required' : row.amount ? money(row.amount) : 'Included'}
+                </b>
+              </div>
             </div>
           ))}
+          {quote.lines.length > ring.lines.length ? (
+            <div className="item between">
+              <strong>
+                Accessory subtotal
+                {quote.lines.slice(ring.lines.length).some((l) => l.amount === null)
+                  ? ' before quotes'
+                  : ''}
+              </strong>
+              <strong>{money(quote.subtotal - ring.subtotal)}</strong>
+            </div>
+          ) : null}
           <div className="item between">
             <strong>{quote.quote ? 'Known subtotal' : 'Estimated total'}</strong>
             <strong>{money(quote.subtotal)}</strong>
           </div>
           <p>
             {quote.quote &&
-              'An unconfirmed charge is excluded. Ask Herff Jones for a quote before relying on the total. '}
-            Based on the Herff Jones Class of 2028 catalog. Gold prices may change. This independent
-            preview estimates the ring only and excludes taxes and shipping.
+              'Charges marked “Quote required” are excluded. Ask Herff Jones for a quote before relying on the total. '}
+            Based on the Herff Jones Class of 2028 catalog. Prices checked December 22, 2026. Gold prices
+            may change. This independent estimate excludes taxes and shipping.
           </p>
           <button className="outline" onClick={() => window.print()}>
             <Printer />
@@ -586,7 +843,10 @@ function App() {
       {panel === 'save' && (
         <Dialog title="Save design" close={close}>
           {unavailable ? (
-            <p>Browser storage is unavailable. Use Share to keep a link to this design.</p>
+            <p>
+              Browser storage is unavailable. Share links keep the options and omit private text and
+              uploads.
+            </p>
           ) : (
             <form
               onSubmit={(e) => {
@@ -605,7 +865,8 @@ function App() {
                 />
               </label>
               <p>
-                Saved in this browser. Keep a share link to reopen it on another device.{' '}
+                Saved in this browser. Clearing site data deletes local designs. Links omit private notes
+                and images.{' '}
                 {personal && 'Initials stay on this device unless you include them when sharing.'}
               </p>
               <button className="primary" disabled={!name.trim()}>
@@ -630,7 +891,7 @@ function App() {
               <button
                 className="open"
                 onClick={() => {
-                  setPicking(false)
+                  shop(false)
                   apply(s.design)
                   go('Perspective')
                   close()
@@ -642,6 +903,7 @@ function App() {
                   <small>
                     {estimate(s.design).quote ? 'Quote required' : money(estimate(s.design).subtotal)} ·{' '}
                     {finishLabels[s.design.finish]}
+                    {s.design.gifts?.length || s.design.rings?.length ? ' · Accessories included' : ''}
                   </small>
                 </div>
                 <ChevronRight />
@@ -667,7 +929,11 @@ function App() {
       {panel === 'share' && (
         <Dialog title="Share design" close={close}>
           <p>
-            This link opens your ring with the current options. Your saved design name stays private.
+            This link opens your ring
+            {preview.gifts?.length || preview.rings?.length ? ' and accessories' : ''}
+            {draft ? ', including the item in preview' : ''}. Names, sizing notes, inside and accessory
+            engraving text, artwork and photos stay private. A downloaded image shows any visible
+            personal details.
             {['localhost', '127.0.0.1'].includes(location.hostname) &&
               ' This local preview link works on this computer while the server is running.'}
           </p>
@@ -678,7 +944,7 @@ function App() {
                 checked={includeInitials}
                 onChange={(e) => setIncludeInitials(e.target.checked)}
               />
-              Include my initials in the link
+              Include my initials from all ring tops in the link
             </label>
           )}
           <input aria-label="Design link" readOnly value={link} onFocus={(e) => e.target.select()} />

@@ -1,5 +1,5 @@
 import type { Design, Line } from './catalog'
-import { simulated } from './extras.ts'
+import { simulated, accentName } from './extras.ts'
 
 export const panelNames = {
   compass: 'Compass',
@@ -15,15 +15,17 @@ export type Panel = {
   accent: string
   mark: 'plain' | 'english' | 'antique' | 'custom'
   initials: string
+  karat?: Design['karat']
 }
 export function plainPanel(style: PanelStyle = 'compass'): Panel {
   return { style, white: false, accent: 'diamond', mark: 'plain', initials: '' }
 }
 export function normalizePanel(panel: Panel) {
   const p = plainPanel(panel.style)
+  if (panel.karat && [10, 14, 18].includes(panel.karat)) p.karat = panel.karat
   if (p.style === 'domed') {
     p.mark = panel.mark
-    if (['english', 'antique'].includes(p.mark)) p.initials = panel.initials
+    if (['english', 'antique'].includes(p.mark)) p.initials = panel.initials.slice(0, 3)
   } else {
     p.white = panel.white
     if (panelAccents.includes(panel.accent)) p.accent = panel.accent
@@ -32,6 +34,7 @@ export function normalizePanel(panel: Panel) {
 }
 // Page 13 gives panel costs but no accent stone table or custom die price.
 export function panelLines(p: Panel, size: number, karat: Design['karat']) {
+  karat = p.karat ?? karat
   const domed = p.style === 'domed'
   const table = domed
     ? [
@@ -54,7 +57,7 @@ export function panelLines(p: Panel, size: number, karat: Design['karat']) {
   const add = (name: string, amount: number | null) => rows.push({ name, amount, page: 13 })
   if (!domed) {
     if (p.white) add('White gold panel', 21)
-    add('Confirm accent stone price', null)
+    add(accentName(p.accent) + ' panel accent', null)
   } else if (p.mark === 'custom') add('Custom crest or design', null)
   else if (p.mark !== 'plain') {
     const count = p.initials.length

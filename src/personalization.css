@@ -1,0 +1,77 @@
+.construction + .inside-controls {
+  margin-top: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+.inside-controls .options {
+  margin-top: 0;
+}
+.engraving-editor label small {
+  font-weight: 500;
+  color: #6e685c;
+}
+.engraving-editor input {
+  margin: 6px 0 0;
+}
+.art-field .art-upload {
+  display: flex;
+  align-items: center;
+  position: relative;
+  border: 1px dashed #aa9266;
+  padding: 12px;
+  gap: 12px;
+  border-radius: 10px;
+  background: #fcf9f2;
+}
+.art-upload span {
+  flex: 1;
+  min-width: 0;
+}
+.art-upload small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #6a6253;
+  margin-top: 3px;
+}
+.art-upload canvas {
+  position: static;
+  object-fit: contain;
+  width: 67px;
+  height: 53px;
+  border-radius: 4px;
+  background: #fff;
+  display: block;
+}
+.art-upload:focus-within {
+  outline: 2px solid var(--gold);
+}
+.art-field .art-upload input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.art-field [role='alert'] {
+  color: #9c3419;
+}
+.art-field .browse,
+.engraving-editor .browse {
+  margin-top: 12px;
+}
+.engraving-editor .inspect {
+  width: 100%;
+  margin-top: 14px;
+  font-size: 13px;
+}
+.art-field > p {
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  .accents input[type='text'] {
+    font-size: 16px;
+  }
+}

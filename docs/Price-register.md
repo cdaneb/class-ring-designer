@@ -1,6 +1,6 @@
 # Class of 2028 | Catalog price register
 
-Working transcription for the [configurator plan](West-Point-2028-Plan.md). All figures are USD. Use the Class of 2028 printed prices for estimates. Page 5 warns that gold prices may change at the close of ordering. The single stones, settings, dividers and cluster tables have been checked against the supplied photographs. Entries marked for confirmation still need a vendor quote.
+Working transcription for the [configurator plan](West-Point-2028-Plan.md). All figures are USD. Use the Class of 2028 printed prices for estimates. Page 5 warns that gold prices may change at the close of ordering. The base, stone, setting, divider, cluster, panel and accessory tables were checked against the supplied photographs through IMG_1779 on December 22, 2026. Entries marked for confirmation still need a vendor quote.
 
 ## Base prices · pages 4–6 and 15
 
@@ -109,6 +109,10 @@ Both tables include a synthetic center. Do not add another standard center stone
 
 Add $21 for a white decorative metal panel. Old English gold top letters cost $35 each up to three. Keep the panel charge distinct from the ring body color charge.
 
+## Inside engraving · pages 5 and 12
+
+One standard Block or Script line is included on Large and Medium official gold rings. The first and second lines each allow 17 characters including spaces. The gold Miniature accessory accepts 12 characters total. No second line price, Facsimile fee, Battle or Miniature engraving price is listed. Show each as a quote. Custom artwork for a domed metal top also needs a quote in addition to the page 13 panel price.
+
 ## Accessories · pages 14–15
 
 | Item | 10K | 10KW | Sterling silver |
@@ -122,6 +126,10 @@ Add $21 for a white decorative metal panel. Old English gold top letters cost $3
 | Cufflinks | 1,195 | 1,210 | 295 |
 
 Money clip $195 sterling. Tie clip $175 sterling or sterling with vermeil. Wooden keepsake box $79. USMA frame $95. Accessory natural finish adds $20 where offered. The dagger marks three-character engraving on the oval pendants, miniature charm and cufflinks. Tie tack, lapel pin and cufflinks are closed only. Exclude genuine transparent stones where an open back is required. Pictured accessory stone combinations are extra.
+
+**Estimate rules.** Charge each item in its printed metal column, multiply by quantity and count cufflinks by the pair. No additional $60 white gold ring charge applies. The Natural option is modeled on cast accessory jewelry with an antique recess. The clips, box and frame retain their pictured finishes. Confirm applicability with the vendor. Use the $20 rate once per selected unit. Accessory stones, mounts, clusters and dagger-marked engravings have no separate published rate. Each selected treatment stays on the breakdown as a quote. The black gift box is included. The wooden keepsake box is a separate item.
+
+**Worked accessory estimate.** A Large 14K closed yellow gold ring at $3,490, two Medium white gold pendants at $519 each, two $20 Natural finishes, a $79 keepsake box and a $95 frame give $4,742 before any separately quoted pendant stones or engravings.
 
 ## Confirmation list before releasing estimates
 

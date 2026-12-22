@@ -11,6 +11,11 @@ import { createDividers } from './dividers'
 import { createInset } from './inset'
 import { createPanel } from './panel'
 import { createCluster } from './cluster'
+import { preloadEngraving, createCustomTop, createEngraving } from './engraving'
+import type { Gift } from '../gifts'
+import { accessoryShadow } from './accessoryShadow'
+import { createAccessory, giftShot } from './accessories'
+import { preloadKeepsakes, setBoxOpen } from './keepsakes'
 import { createInlay } from './inlay'
 import { accentColor } from '../extras'
 
@@ -25,13 +30,21 @@ const shots: Record<Shot, number[]> = {
   Palm: [0, -1, 0.001, 34, 0, 0],
 }
 
-function pose(shot: Shot) {
-  const [x, y, z, frame, roll, cy] = shots[shot]
+function pose(shot: Shot, inscription = false, gift?: Gift) {
+  const [x, y, z, frame, roll, cy, cx = 0, cz = 0] = gift
+    ? giftShot(gift, shot)
+    : shot === 'Inside' && inscription
+      ? [0, 1.2, 1, 17.5, 0, -8.25]
+      : shots[shot]
   const q = new Q().setFromRotationMatrix(
-    new T.Matrix4().lookAt(new V(x, y, z), new V(), new V(0, 1, 0)),
+    new T.Matrix4().lookAt(
+      new V(x, y, z),
+      new V(),
+      gift && shot !== 'Inside' ? new V(0, 0, -1) : new V(0, 1, 0),
+    ),
   )
   q.multiply(new Q().setFromAxisAngle(new V(0, 0, 1), roll))
-  return { q, frame, cy }
+  return { q, frame, cy, cx, cz }
 }
 function dispose(group: T.Object3D) {
   const mats = new Set<T.Material>()
@@ -77,7 +90,7 @@ function shadow() {
   return plane
 }
 export async function prepare() {
-  await preloadReliefs()
+  await Promise.all([preloadReliefs(), preloadEngraving(), preloadKeepsakes()])
 }
 
 export function createViewer(
@@ -96,12 +109,35 @@ export function createViewer(
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(24, 1, 1, 240)
   const floor = shadow()
-  scene.add(floor)
+  const contact = accessoryShadow(renderer)
+  scene.add(floor, contact.plane)
   let body = new T.Group(),
+    engraving = new T.Group(),
     gem = new T.Group(),
     env: T.DataTexture,
     light: Light
   let current = pose('Perspective')
+  let activeGift: Gift | undefined
+  let accessory = new T.Group()
+  let photo: HTMLImageElement | undefined
+  function releaseAccessory() {
+    if (activeGift?.kind === 'frame' || activeGift?.kind === 'box') {
+      accessory.traverse((o) => {
+        if (o instanceof T.Mesh) for (const mat of [o.material].flat()) mat.map?.dispose()
+      })
+    }
+    dispose(accessory)
+  }
+  function renderAccessory() {
+    if (!activeGift) return
+    accessory = createAccessory(activeGift, env, photo?.naturalWidth ? photo : undefined)
+    scene.add(accessory)
+  }
+  function refresh() {
+    render()
+    clearTimeout(thumbTimer)
+    thumbTimer = window.setTimeout(thumbnails, 350)
+  }
   let width = 1,
     height = 1,
     request = 0,
@@ -114,7 +150,10 @@ export function createViewer(
     camera.aspect = aspect
     camera.quaternion.copy(q)
     camera.position.set(0, 0, distance).applyQuaternion(q)
-    floor.visible = camera.position.y > 2 && camera.position.y < distance * 0.94
+    contact.plane.visible = !!activeGift && camera.position.y > 2
+    floor.visible = !activeGift && camera.position.y > 2 && camera.position.y < distance * 0.94
+    camera.position.x += state.cx
+    camera.position.z += state.cz
     camera.position.y += cy
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
@@ -152,7 +191,7 @@ export function createViewer(
         y = i < 3 ? n : 0
       renderer.setViewport(x, y, n, n)
       renderer.setScissor(x, y, n, n)
-      draw(pose(key), 1)
+      draw(pose(key, !!previous?.engraving, activeGift), 1)
     })
     renderer.setScissorTest(false)
     renderer.setViewport(0, 0, canvas.width, canvas.height)
@@ -170,7 +209,7 @@ export function createViewer(
     onThumbs(result)
   }
   let previous: Design | undefined
-  function update(d: Design, mode: Light) {
+  function update(d: Design, mode: Light, preview?: Gift, openBox = false) {
     const changeLight = mode !== light
     if (changeLight) {
       light = mode
@@ -203,6 +242,7 @@ export function createViewer(
       !previous ||
       JSON.stringify([d.mount, d.cluster, d.inlay, d.panel]) !==
         JSON.stringify([previous.mount, previous.cluster, previous.inlay, previous.panel]) ||
+      d.artwork !== previous.artwork ||
       d.stone !== previous.stone ||
       d.cut !== previous.cut ||
       d.size !== previous.size ||
@@ -216,9 +256,11 @@ export function createViewer(
         const p = d.panel
         const { gold } = metals({
           ...d,
+          karat: p.karat ?? d.karat,
           metal: p.style === 'domed' ? d.metal : p.white ? 'white' : 'yellow',
         })
         gem = createPanel(p.style, gold, env, accentColor(p.accent))
+        if (p.mark === 'custom' && d.artwork) gem.add(createCustomTop(d.artwork, gold))
         if (p.mark === 'english' || p.mark === 'antique') {
           const ink = gold.clone()
           ink.color.multiplyScalar(p.mark === 'english' ? 0.63 : 0.03)
@@ -239,15 +281,67 @@ export function createViewer(
     }
     floor.position.y = { large: -11.38, medium: -11.23, miniature: -10.93 }[d.size]
     fitRing(body, gem, d.size)
+    const a = d.engraving,
+      b = previous?.engraving
+    if (
+      !previous ||
+      a?.style !== b?.style ||
+      a?.line1 !== b?.line1 ||
+      a?.line2 !== b?.line2 ||
+      a?.image !== b?.image ||
+      a?.second !== b?.second ||
+      (a &&
+        (d.size !== previous.size ||
+          d.metal !== previous.metal ||
+          d.family !== previous.family ||
+          d.karat !== previous.karat ||
+          d.finish !== previous.finish))
+    ) {
+      dispose(engraving)
+      engraving = a ? createEngraving(a, d.size, metals(d).gold) : new T.Group()
+      scene.add(engraving)
+    }
     previous = d
-    render()
-    clearTimeout(thumbTimer)
-    thumbTimer = window.setTimeout(thumbnails, 350)
+    body.visible = gem.visible = engraving.visible = !preview
+    if (preview?.kind !== activeGift?.kind) {
+      cancelAnimationFrame(animation)
+      current = pose('Perspective', false, preview)
+    }
+    if (preview?.photo !== activeGift?.photo) {
+      if (photo) photo.onload = null
+      photo = undefined
+      if (preview?.photo) {
+        const image = new Image()
+        photo = image
+        image.onload = () => {
+          if (photo !== image) return
+          releaseAccessory()
+          renderAccessory()
+          refresh()
+        }
+        image.src = preview.photo
+      }
+    }
+    const rebuild = activeGift !== preview || changeLight
+    if (rebuild) {
+      releaseAccessory()
+      accessory = new T.Group()
+      activeGift = preview
+      if (activeGift) renderAccessory()
+    }
+    if (activeGift) {
+      if (activeGift.kind === 'box') setBoxOpen(accessory, openBox ? 1 : 0)
+      if (rebuild || activeGift.kind === 'box') {
+        floor.visible = false
+        contact.bake(scene, accessory)
+      }
+    }
+    refresh()
   }
-  function go(shot: Shot) {
+  function go(shot: Shot, inscription = !!previous?.engraving) {
     cancelAnimationFrame(animation)
     const start = performance.now(),
-      to = pose(shot),
+      to = pose(shot, inscription, activeGift),
       from = current
     function move(now: number) {
       const t = a11y.matches ? 1 : Math.min(1, (now - start) / 500)
@@ -255,6 +349,8 @@ export function createViewer(
       current = {
         q: from.q.clone().slerp(to.q, f),
         cy: from.cy + (to.cy - from.cy) * f,
+        cx: from.cx + (to.cx - from.cx) * f,
+        cz: from.cz + (to.cz - from.cz) * f,
         frame: from.frame + (to.frame - from.frame) * f,
       }
       draw()
@@ -276,7 +372,14 @@ export function createViewer(
   const pointers = new Map<number, T.Vector2>()
   const events = new AbortController(),
     opts = { signal: events.signal }
-  canvas.addEventListener('webglcontextrestored', render, opts)
+  canvas.addEventListener(
+    'webglcontextrestored',
+    () => {
+      if (activeGift) contact.bake(scene, accessory)
+      render()
+    },
+    opts,
+  )
   const distance = () => {
     const [a, b] = pointers.values()
     return a.distanceTo(b)
@@ -358,6 +461,9 @@ export function createViewer(
       cancelAnimationFrame(animation)
       clearTimeout(thumbTimer)
       events.abort()
+      if (photo) photo.onload = null
+      releaseAccessory()
+      contact.dispose()
       dispose(scene)
       env?.dispose()
       renderer.dispose()

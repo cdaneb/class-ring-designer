@@ -219,14 +219,14 @@ main {
   position: absolute;
   inset: 4% 0 16%;
 }
-canvas {
+.stage canvas {
   width: 100%;
   height: 100%;
   cursor: grab;
   touch-action: none;
   display: block;
 }
-canvas:active {
+.stage canvas:active {
   cursor: grabbing;
 }
 .placeholder {

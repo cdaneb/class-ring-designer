@@ -5,11 +5,12 @@ import { panelNames, panelAccents, plainPanel, panelLines, type Panel } from './
 import { StoneControls } from './StonePicker'
 import { getStone } from './stones'
 
+import { ArtworkField } from './PersonalizationControls'
 import clusterAtlas from './cluster-swatches.webp'
 import panelAtlas from './panel-swatches.webp'
 
 const clusterCodes = choices.size.flatMap(codesFor)
-function Sample({ code, style }: { code?: string; style?: string }) {
+export function Sample({ code, style }: { code?: string; style?: string }) {
   const i = code ? clusterCodes.indexOf(code) : Object.keys(panelNames).indexOf(style!)
   const n = code ? 4 : 2
   return (
@@ -36,7 +37,14 @@ export function Initials({ value, update }: { value: string; update: (v: string)
         value={value.replaceAll('_', '')}
         maxLength={3}
         placeholder="A–Z"
-        onChange={(e) => update(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
+        onChange={(e) =>
+          update(
+            e.target.value
+              .toUpperCase()
+              .replace(/[^A-Z]/g, '')
+              .slice(0, 3),
+          )
+        }
       />
     </label>
   )
@@ -62,7 +70,7 @@ function MetalTop({ d, change }: Props) {
                   panelLines(
                     plainPanel(style as Panel['style']),
                     choices.size.indexOf(d.size),
-                    d.karat,
+                    p.karat ?? d.karat,
                   )[0].amount!,
                 )}
               </small>
@@ -70,11 +78,38 @@ function MetalTop({ d, change }: Props) {
           </button>
         ))}
       </div>
+      <label>
+        Top gold purity
+        <select
+          aria-label="Top gold purity"
+          value={p.karat ?? 'match'}
+          onChange={(e) =>
+            update({
+              karat:
+                e.target.value === 'match' ? undefined : (Number(e.target.value) as Design['karat']),
+            })
+          }
+        >
+          <option value="match">Match ring · {d.karat}K</option>
+          {choices.karat.map((k) => (
+            <option key={k} value={k}>
+              {k}K
+            </option>
+          ))}
+        </select>
+      </label>
+      {p.karat && p.karat !== d.karat && (
+        <p>Confirm a different top and body purity with Herff Jones.</p>
+      )}
       {p.style === 'domed' ? (
         <>
           <label>
             Engraving
-            <select value={p.mark} onChange={(e) => update({ mark: e.target.value as Panel['mark'] })}>
+            <select
+              aria-label="Engraving"
+              value={p.mark}
+              onChange={(e) => update({ mark: e.target.value as Panel['mark'] })}
+            >
               <option value="plain">Plain satin</option>
               <option value="english">Old English · $35 per letter</option>
               <option value="antique">Old English with antique finish</option>
@@ -82,7 +117,14 @@ function MetalTop({ d, change }: Props) {
             </select>
           </label>
           {p.mark === 'custom' ? (
-            <p>Shown blank. Ask Herff Jones about your artwork and pricing.</p>
+            <>
+              <ArtworkField
+                label="Upload custom artwork"
+                art={d.artwork}
+                update={(artwork) => change({ artwork })}
+              />
+              <p>Custom tops need a quote. Confirm the artwork and engraving depth with Herff Jones.</p>
+            </>
           ) : (
             p.mark !== 'plain' && (
               <>
@@ -125,8 +167,8 @@ function MetalTop({ d, change }: Props) {
             </label>
           </div>
           <p>
-            The {d.karat}K panel price is included below. Confirm the size, availability and cost of the
-            accent with Herff Jones.
+            The {p.karat ?? d.karat}K panel price is included below. Confirm the size, availability and
+            cost of the accent with Herff Jones.
           </p>
         </>
       )}
@@ -150,7 +192,9 @@ function ClusterControls({ d, change }: Props) {
             <span>
               {code}
               <small>
-                {s.family === 'Genuine' ? 'Quote' : '+' + money(clusterPrice({ ...c, code }))}
+                {s.family === 'Genuine' || (s.id === 'star-sapphire' && c.surround === 'diamond')
+                  ? 'Quote'
+                  : '+' + money(clusterPrice({ ...c, code }) + (s.id === 'star-sapphire' ? 221 : 0))}
               </small>
             </span>
           </button>

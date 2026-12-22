@@ -25,7 +25,7 @@ import {
 import atlas from './stone-swatches.webp'
 import './stones.css'
 
-function Jewel({ stone, cut }: { stone: Stone; cut: Cut }) {
+export function Jewel({ stone, cut }: { stone: Stone; cut: Cut }) {
   const i = renderKeys.indexOf(stone.id + '/' + cut)
   const rows = Math.ceil(renderKeys.length / 12)
   return (
@@ -170,7 +170,9 @@ export function StonePicker({ d, change, close }: Controls & { close: () => void
         ].join(' '),
       ).includes(simplify(query)),
   )
-  const note = estimate(d).quote ? ' · Confirm price' : ''
+  const note = estimate({ ...d, gifts: undefined, rings: undefined, engraving: undefined }).quote
+    ? ' · Confirm price'
+    : ''
   return (
     <section className="picker" aria-label="Stone catalog">
       <div className="picker-head">
