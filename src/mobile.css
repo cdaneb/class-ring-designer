@@ -1,0 +1,1026 @@
+/* The poster is a render of the default design at the same field of view. */
+nav small {
+  display: none;
+}
+.tools .history {
+  display: contents;
+}
+.tools .row {
+  margin-left: auto;
+}
+.stage .poster,
+.stage .preview-error {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.poster {
+  object-fit: contain;
+  pointer-events: none;
+}
+.preview-error {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  color: #4d493f;
+  font-size: 14px;
+  padding: 0 10%;
+  text-align: center;
+}
+.preview-error span {
+  max-width: 315px;
+}
+.preview-error button {
+  min-height: 44px;
+}
+.loading {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #524730;
+  background: #fffcf4ef;
+  border-radius: 18px;
+  font-size: 12px;
+  padding: 6px 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.share-device {
+  margin-top: 12px;
+}
+nav button,
+.thumbs button,
+.primary,
+.outline,
+summary,
+.options button,
+.browse,
+.reset,
+.done,
+.back,
+.zoom button {
+  touch-action: manipulation;
+}
+@media screen and (max-width: 900px), screen and (pointer: coarse), screen and (max-height: 605px) {
+  :root {
+    --top: env(safe-area-inset-top, 0px);
+    --left: env(safe-area-inset-left, 0px);
+    --right: env(safe-area-inset-right, 0px);
+    --bottom: env(safe-area-inset-bottom, 0px);
+    --available: 100vh;
+    --available: 100dvh;
+  }
+  body {
+    overscroll-behavior: none;
+  }
+  header {
+    padding: var(--top) max(var(--edge), var(--right)) 0 max(var(--edge), var(--left));
+    height: calc(var(--head) + var(--top));
+  }
+  main {
+    height: calc(var(--available) - var(--head) - var(--top));
+  }
+  aside,
+  .picker,
+  .config,
+  .stone-scroll {
+    min-width: 0;
+    min-height: 0;
+  }
+  .config,
+  .stone-scroll,
+  dialog {
+    overscroll-behavior: contain;
+    scroll-padding-block: 12px;
+  }
+  aside {
+    padding-right: var(--right);
+  }
+  .config {
+    overflow: auto;
+  }
+  .total {
+    padding-bottom: calc(10px + var(--bottom));
+    flex: none;
+  }
+  .studio.full {
+    inset: var(--top) var(--right) var(--bottom) var(--left);
+  }
+  .total .price {
+    min-height: 48px;
+  }
+  .total .price strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .icon-btn,
+  .zoom,
+  .tools .light,
+  nav .outline {
+    height: 44px;
+    min-width: 44px;
+  }
+  .zoom {
+    height: auto;
+  }
+  .icon-btn {
+    flex: none;
+  }
+  .tools .row {
+    gap: 2px;
+  }
+  .tools .light {
+    font-size: 12px;
+  }
+  .tools .row .icon-btn {
+    width: 44px;
+  }
+  .studio .tools .icon-btn:disabled {
+    color: #706b63;
+  }
+  .studio .tools * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .zoom .icon-btn {
+    width: 100%;
+    min-width: 100%;
+  }
+  .tools .icon-btn,
+  .tools .light,
+  .zoom {
+    background: #fffefaeb;
+  }
+  .icon-btn svg,
+  .tools .light svg:first-child {
+    width: 18px;
+    height: 18px;
+  }
+  .zoom svg {
+    width: 19px;
+    height: 19px;
+  }
+  .tools .row {
+    pointer-events: none;
+  }
+  .tools .row button {
+    pointer-events: auto;
+  }
+  .reset,
+  .done,
+  .back,
+  .browse,
+  .supply label,
+  .consent,
+  .accents .check-line {
+    min-height: 44px;
+  }
+  .reset,
+  .back,
+  .done {
+    min-width: 46px;
+  }
+  .style-select {
+    min-height: 40px;
+  }
+  .config .meta {
+    margin-top: 0;
+    padding-bottom: 6px;
+  }
+  .supply summary {
+    min-height: 44px;
+  }
+  .options.top-type button,
+  .accents .options button,
+  .accents select,
+  .counter button,
+  .picker-tools select,
+  .picker-tools input,
+  .chosen button,
+  .outline {
+    min-height: 44px;
+  }
+  .counter button {
+    width: 44px;
+  }
+  .gifts-list .back,
+  .gift-editor .back,
+  .gift-editor .check-line,
+  nav .shop,
+  nav .my-designs {
+    min-height: 44px;
+  }
+  .config input:is([type='text'], [type='number'], [type='search']),
+  .picker-tools input,
+  dialog input,
+  .picker-tools select,
+  .accents select,
+  .meta select,
+  .light select,
+  .dropdown select,
+  .gift-editor .counter input {
+    font-size: 16px;
+  }
+  .accents select,
+  .picker-tools select {
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+  .config input,
+  .picker-tools input,
+  dialog input {
+    scroll-margin-block: 12px;
+  }
+  .thumbs button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .accents label {
+    line-height: 1.4;
+  }
+  .primary {
+    min-height: 46px;
+  }
+  .current-stone span,
+  .chosen button span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .metal button {
+    white-space: normal;
+  }
+  dialog {
+    max-height: calc(var(--available) - var(--top) - var(--bottom) - 24px);
+    overflow: auto;
+    box-sizing: border-box;
+  }
+  .open,
+  .open div {
+    min-width: 0;
+  }
+  dialog section {
+    padding: 19px;
+  }
+  dialog .item {
+    overflow-wrap: anywhere;
+  }
+  dialog .item span {
+    min-width: 0;
+  }
+  dialog .item > strong:last-child {
+    font-variant-numeric: tabular-nums;
+  }
+  dialog section > .between:first-child {
+    position: sticky;
+    top: -19px;
+    z-index: 1;
+    background: white;
+    padding-block: 8px;
+    margin-top: -8px;
+  }
+  [role='status']:not(:empty) {
+    bottom: calc(88px + var(--bottom));
+  }
+}
+@media screen and (max-width: 900px) {
+  :root {
+    --head: 60px;
+    --edge: clamp(15px, 4.6vw, 30px);
+  }
+  main {
+    min-height: 0;
+  }
+  .studio:not(.full) {
+    height: clamp(236px, min(43dvh, calc(var(--available) - var(--top) - var(--bottom) - 354px)), 480px);
+    flex-shrink: 0;
+  }
+  .tools {
+    top: 9px;
+    right: 10px;
+    left: 10px;
+  }
+  .stage {
+    inset: 8px 0 66px;
+  }
+  .zoom {
+    top: 44%;
+    right: 9px;
+  }
+  .gallery {
+    bottom: 8px;
+  }
+  .thumbs {
+    gap: clamp(2px, 1.6vw, 12px);
+    padding-inline: 8px;
+  }
+  .thumbs button {
+    font-size: clamp(10px, 2.72vw, 12px);
+    flex: 1;
+    max-width: 72px;
+  }
+  .thumbs button span {
+    width: 100%;
+    max-width: 56px;
+    aspect-ratio: 1.23;
+  }
+  .thumbs img {
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .config {
+    padding-block: 12px 22px;
+  }
+  .heading h1 {
+    font-size: clamp(26px, 7.8vw, 32px);
+  }
+  .options.top-type {
+    margin-top: 13px;
+    padding: 3px;
+  }
+  .top-type + .stone-controls {
+    margin-top: 9px;
+  }
+  .current-stone {
+    margin-top: 4px;
+  }
+  .total {
+    padding-top: 8px;
+  }
+  .picker {
+    --pad: var(--edge);
+  }
+  .picker-head {
+    padding-block: 2px 9px;
+  }
+  .picker-tools {
+    margin-top: 2px;
+  }
+  .picker-tools input {
+    padding-left: 32px;
+  }
+  .picker-tools svg {
+    left: 10px;
+  }
+  .chosen {
+    padding-block: 4px;
+  }
+  .stone-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(28%, 96px)), 1fr));
+  }
+  .stone-grid button {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .stone-grid .jewel {
+    width: 36px;
+  }
+  .stone-grid .tick {
+    width: 16px;
+    height: 16px;
+    right: 4px;
+    top: 4px;
+  }
+  /* More rows of stones, with a live preview and pinch/orbit still available. */
+  .browsing .studio:not(.full) {
+    height: clamp(190px, 30dvh, 340px);
+  }
+  .browsing .studio:not(.full) .gallery {
+    display: none;
+  }
+  .browsing .studio:not(.full) .stage {
+    inset: 0;
+  }
+  .tools .history {
+    position: absolute;
+    left: 0;
+    top: 46px;
+    display: flex;
+    flex-direction: column;
+  }
+  .browsing .studio:not(.full) .zoom {
+    top: auto;
+    bottom: 7px;
+    transform: none;
+  }
+  .browsing .studio:not(.full) .loading {
+    bottom: 2%;
+  }
+}
+@media screen and (min-width: 601px) and (max-width: 900px) {
+  .stone-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .browsing .studio:not(.full) .gallery {
+    display: block;
+  }
+  .browsing .studio:not(.full) .stage {
+    bottom: 77px;
+  }
+  .browsing .studio:not(.full) {
+    height: min(37dvh, 410px);
+  }
+}
+@media screen and (max-width: 570px) {
+  nav {
+    gap: 5px;
+  }
+  nav small,
+  nav .outline span {
+    display: block;
+    font-size: 10px;
+    font-weight: 650;
+  }
+  nav button span:not(.outline span) {
+    display: none;
+  }
+  nav .outline,
+  nav .my-designs,
+  nav .shop {
+    flex-direction: column;
+    min-width: 44px;
+    height: 48px;
+    gap: 3px;
+    position: relative;
+    padding: 0;
+  }
+  nav button svg {
+    width: 19px;
+    height: 19px;
+  }
+  nav b {
+    position: absolute;
+    right: -2px;
+    top: 0;
+    border-radius: 12px;
+    min-width: 15px;
+    font-size: 10px;
+    padding: 1px 4px;
+    background: #775625;
+    color: #fff;
+  }
+  .thumbs button span {
+    max-width: 50px;
+  }
+  .picker-tools input[type='search'] {
+    min-width: 0;
+  }
+  .studio .tools .icon-btn,
+  .tools .light {
+    background: radial-gradient(closest-side, #fffc, #fffc 84%, transparent 87%);
+    border: none;
+  }
+  .tools .light {
+    background: #fff9;
+    border: 4px solid transparent;
+    background-clip: padding-box;
+    padding: 0 9px;
+  }
+  .tools {
+    left: 5px;
+    right: 5px;
+    top: 4px;
+  }
+  .tools .row {
+    gap: 0;
+  }
+  .zoom {
+    right: 5px;
+    min-width: 44px;
+  }
+  .zoom .icon-btn {
+    background: transparent;
+  }
+  .config .meta {
+    gap: 3px;
+  }
+  .reset {
+    justify-content: end;
+  }
+  .heading h1 {
+    letter-spacing: -0.95px;
+  }
+  .gift-editor .pair {
+    gap: 8px;
+  }
+  .add-gift {
+    padding-inline: 12px;
+  }
+  .config .options {
+    gap: 6px;
+  }
+  .config .top-type {
+    gap: 2px;
+  }
+  .config .options button {
+    min-width: 0;
+    white-space: normal;
+  }
+  .cut-grid .layouts button,
+  .accents .layouts button {
+    padding-inline: 3px;
+  }
+  .accents .layouts button {
+    gap: 5px;
+  }
+  .thumbs button span {
+    height: 39px;
+  }
+}
+@media screen and (max-width: 380px) {
+  nav {
+    gap: 1px;
+  }
+  .brand strong {
+    font-size: 22px;
+  }
+  .brand span {
+    font-size: 8px;
+    letter-spacing: 1.1px;
+  }
+  .brand img {
+    width: 31px;
+    margin-right: 6px;
+  }
+  .tools .light {
+    gap: 3px;
+  }
+  .stone-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .picker-tools select {
+    padding-right: 18px;
+  }
+
+  .thumbs {
+    gap: 2px;
+  }
+  .thumbs button {
+    font-size: 9px;
+  }
+  .thumbs button span {
+    height: 35px;
+    width: 41px;
+  }
+  .price strong {
+    font-size: 22px;
+  }
+  .total .primary {
+    padding-inline: 11px;
+    font-size: 13px;
+  }
+  .meta .style-select {
+    gap: 3px;
+  }
+  .config .meta i {
+    margin: 0 2px;
+  }
+  .chosen b {
+    font-size: 11px;
+  }
+}
+@media screen and (max-width: 600px) and (max-height: 701px) {
+  .studio:not(.full) .stage {
+    inset: 0 0 50px;
+  }
+  .studio:not(.full) .gallery {
+    bottom: 5px;
+  }
+  .studio:not(.full) .thumbs button span {
+    height: 30px;
+    width: 38px;
+  }
+  .studio:not(.full) .thumbs button {
+    gap: 1px;
+  }
+  .studio:not(.full) .zoom {
+    top: calc(50% - 1px);
+  }
+  .config {
+    padding-top: 7px;
+  }
+  .config .meta {
+    padding-bottom: 2px;
+  }
+  .options.top-type {
+    margin-top: 9px;
+  }
+  .top-type + .stone-controls {
+    margin-top: 5px;
+  }
+  .picker-head {
+    padding-bottom: 6px;
+  }
+}
+@media screen and (max-width: 600px) and (max-height: 650px) {
+  .chosen {
+    display: none;
+  }
+}
+@media screen and (min-width: 571px) and (max-width: 700px) {
+  nav .shop small {
+    display: inline;
+  }
+  nav .shop {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* In landscape the editor scrolls independently beside the model. */
+@media screen and (orientation: landscape) and (min-width: 460px) and (max-height: 605px) {
+  :root {
+    --head: 49px;
+    --edge: 14px;
+  }
+  header {
+    padding-inline: max(var(--left), 14px) max(var(--right), 14px);
+  }
+  .brand strong {
+    font-size: 22px;
+  }
+  .brand span {
+    font-size: 8px;
+  }
+  .brand img {
+    width: 29px;
+  }
+  nav,
+  nav .outline {
+    gap: 8px;
+  }
+  nav button {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  nav .outline {
+    border: 0;
+    padding: 0;
+  }
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(294px, 47%, 475px);
+    grid-template-rows: minmax(0, 1fr);
+    padding-inline: var(--left) var(--right);
+  }
+  main aside {
+    padding: 0;
+    border-left: 1px solid var(--border);
+  }
+  .studio:not(.full),
+  .browsing .studio:not(.full) {
+    height: auto;
+  }
+  .studio:not(.full) .stage,
+  .browsing .studio:not(.full) .stage {
+    inset: 12px 0 48px;
+  }
+  .studio .gallery,
+  .browsing .studio:not(.full) .gallery {
+    display: block;
+    bottom: 4px;
+  }
+  .studio .gallery .hint,
+  .studio .thumbs button span {
+    display: none;
+  }
+  .studio .thumbs button {
+    flex: 1;
+    max-width: 74px;
+    color: #434946;
+    font-size: 11px;
+    min-height: 44px;
+    border-radius: 8px;
+    line-height: 1;
+  }
+  .studio .thumbs button[aria-pressed='true'] {
+    color: #805318;
+    background: #fffcf6;
+    box-shadow: inset 0 0 0 1px #bd9761;
+  }
+  .studio .thumbs {
+    gap: 2px;
+    padding: 0 6px;
+  }
+  .studio .tools {
+    left: 6px;
+    top: 5px;
+    right: 6px;
+    align-items: center;
+  }
+  .studio .tools .light {
+    height: 44px;
+  }
+  .studio .tools .row {
+    gap: 0;
+  }
+  .studio .tools .history {
+    display: flex;
+    position: absolute;
+    left: 0;
+    top: 46px;
+    flex-direction: column;
+  }
+  .picker-head h2,
+  .picker-head p {
+    display: none;
+  }
+  .tools .light {
+    background: #fffc;
+  }
+  .studio .zoom,
+  .studio:not(.full) .zoom,
+  .browsing .studio:not(.full) .zoom {
+    top: 48%;
+    transform: translateY(-50%);
+    bottom: auto;
+    right: 5px;
+    min-width: 44px;
+  }
+  .total {
+    padding-block: 6px max(var(--bottom), 6px);
+  }
+  .total .primary {
+    height: 44px;
+    padding: 0 13px;
+  }
+  .picker-head {
+    padding-block: 0 4px;
+  }
+  .picker-tools {
+    margin-top: 0;
+  }
+  .chosen {
+    padding-block: 2px;
+  }
+  .chosen span small,
+  .chosen .jewel {
+    display: none;
+  }
+  .price strong {
+    font-size: 21px;
+  }
+  .heading h1 {
+    font-size: 26px;
+  }
+  .stone-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .config {
+    padding-block: 8px 22px;
+  }
+  .config .meta {
+    gap: 3px;
+  }
+  .config .meta i {
+    margin: 0 2px;
+  }
+  .meta .style-select {
+    gap: 3px;
+  }
+  .options button {
+    white-space: normal;
+    min-width: 0;
+  }
+  .metal .sample {
+    width: 21px;
+  }
+  .options small {
+    display: none;
+  }
+  .picker-tools select {
+    width: 100%;
+  }
+}
+@media screen and (orientation: landscape) and (min-width: 460px) and (max-height: 605px) and (max-width: 760px) {
+  .studio:not(.full) .tools .light {
+    font-size: 0;
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .studio:not(.full) .tools .light svg:last-of-type {
+    display: none;
+  }
+  .studio:not(.full) .thumbs button {
+    font-size: 9px;
+    min-width: 0;
+    padding: 0;
+  }
+  .studio:not(.full) .thumbs {
+    gap: 0;
+    padding-inline: 3px;
+  }
+  .total .primary {
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  .total .primary svg {
+    width: 15px;
+  }
+}
+@media screen and (max-height: 365px) and (orientation: landscape) {
+  .chosen {
+    display: none;
+  }
+  .total .price {
+    gap: 0;
+    min-height: 40px;
+  }
+  .total .primary {
+    height: 40px;
+  }
+}
+@media screen and (max-width: 380px), screen and (orientation: landscape) and (max-height: 605px) {
+  .picker-tools input::placeholder {
+    font-size: 13px;
+  }
+}
+@media screen and (orientation: landscape) and (min-width: 460px) and (max-width: 555px) and (max-height: 605px) {
+  main {
+    grid-template-columns: minmax(0, 1fr) 57%;
+  }
+  .studio:not(.full) .thumbs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .studio:not(.full) .thumbs button {
+    min-height: 32px;
+    max-width: none;
+    font-size: 10px;
+  }
+  .studio:not(.full) .stage,
+  .browsing .studio:not(.full) .stage {
+    inset: 25px 24px 68px;
+  }
+  .picker-head .done {
+    min-width: 40px;
+  }
+  .studio:not(.full) .zoom,
+  .browsing .studio:not(.full) .zoom {
+    top: 45%;
+  }
+}
+@media screen and (max-height: 320px) and (orientation: landscape) {
+  .studio .zoom .icon-btn {
+    height: 34px;
+  }
+  .studio .tools .history {
+    top: 42px;
+  }
+  .studio .history .icon-btn {
+    height: 39px;
+  }
+  .studio .zoom,
+  .studio:not(.full) .zoom,
+  .browsing .studio:not(.full) .zoom {
+    top: 50%;
+  }
+}
+@media screen and (max-height: 525px) and (max-width: 459px) {
+  :root {
+    --head: 50px;
+  }
+  .studio:not(.full) {
+    height: 195px;
+  }
+  .browsing .studio:not(.full) {
+    height: 165px;
+  }
+  .studio:not(.full) .zoom .icon-btn {
+    height: 32px;
+  }
+  .studio:not(.full) .tools .history {
+    top: 44px;
+  }
+  .studio .tools .light {
+    font-size: 11px;
+  }
+  .total {
+    padding-block: 5px max(5px, var(--bottom));
+  }
+  .config .meta .style-select {
+    min-height: 36px;
+  }
+}
+/* Keep a full result, price and exit control on short browser viewports. */
+@media screen and (max-height: 365px) and (orientation: landscape),
+  screen and (max-height: 525px) and (max-width: 459px) {
+  .picker-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 8px;
+  }
+  .picker-head .between {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .picker-head .back,
+  .picker-head .done svg,
+  .picker-tools .lucide-search {
+    display: none;
+  }
+  .picker-head .done {
+    justify-content: end;
+  }
+  .picker-tools {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+    gap: 5px;
+  }
+  .picker-tools input {
+    padding-inline: 6px;
+  }
+  .picker-tools input::placeholder {
+    font-size: 12px;
+  }
+  .picker-tools label:last-child {
+    width: max(44%, 101px);
+  }
+  .picker-tools select {
+    padding-inline: 6px 18px;
+    font-size: 16px;
+  }
+  .picker-tools label:last-child svg {
+    right: 4px;
+  }
+  .stone-scroll h3 {
+    margin-block: 6px 4px;
+    font-size: 12px;
+  }
+  .stone-grid {
+    margin-top: 4px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stone-grid button {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 30px 1fr;
+    gap: 1px 5px;
+    text-align: left;
+    padding: 6px;
+    font-size: 11px;
+  }
+  .stone-grid .jewel {
+    grid-row: 1/4;
+    width: 30px;
+    margin: 0;
+  }
+  .stone-grid .tick {
+    top: 2px;
+    left: 2px;
+    right: auto;
+    margin-left: 0;
+  }
+}
+@media screen and (max-width: 459px) and (max-height: 406px) {
+  main {
+    min-height: calc(406px - var(--head));
+  }
+  .total {
+    position: sticky;
+    bottom: 0;
+    background: #fff;
+  }
+}
+@media screen {
+  .keyboard #root {
+    position: fixed;
+    inset: var(--offset) 0 auto;
+    height: var(--available);
+  }
+  .keyboard main {
+    min-height: 0;
+    height: var(--available);
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .keyboard header,
+  .keyboard .studio:not(.full),
+  .keyboard .chosen,
+  .keyboard .total {
+    display: none;
+  }
+  .keyboard aside {
+    padding-inline: var(--left) var(--right);
+    min-height: 0;
+    flex: 1;
+  }
+  .keyboard .config,
+  .keyboard .stone-scroll {
+    scroll-padding-bottom: 20px;
+  }
+  .keyboard dialog[open] {
+    position: fixed;
+    top: calc(var(--offset) + 8px);
+    margin-block: 0;
+    max-height: calc(var(--available) - 16px);
+  }
+}

@@ -4,19 +4,12 @@ import { createReliefs, preloadReliefs } from './relief'
 import { createGem } from './gem'
 import { createBezel, bezelShading } from './bezel'
 import { environment, metals } from './studio'
-import { views, type Shot, type Light } from '../viewOptions'
+import { giftShot, views, type Shot, type Light } from '../viewOptions'
 import { panelStone, type Design } from '../catalog'
 import { fitRing } from './fit'
-import { createDividers } from './dividers'
-import { createInset } from './inset'
-import { createPanel } from './panel'
-import { createCluster } from './cluster'
 import { preloadEngraving, createCustomTop, createEngraving } from './engraving'
 import type { Gift } from '../gifts'
 import { accessoryShadow } from './accessoryShadow'
-import { createAccessory, giftShot } from './accessories'
-import { preloadKeepsakes, setBoxOpen } from './keepsakes'
-import { createInlay } from './inlay'
 import { accentColor } from '../extras'
 
 const { Vector3: V, Quaternion: Q } = T
@@ -90,13 +83,14 @@ function shadow() {
   return plane
 }
 export async function prepare() {
-  await Promise.all([preloadReliefs(), preloadEngraving(), preloadKeepsakes()])
+  await preloadReliefs()
 }
 
 export function createViewer(
   canvas: HTMLCanvasElement,
   onOrbit: () => void,
   onThumbs: (images: string[]) => void,
+  onFirstDraw: () => void,
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -106,6 +100,11 @@ export function createViewer(
   })
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 0.76
+  let version = 0
+  let parts: typeof import('./specialty')
+  let gifts: typeof import('./accessories')
+  let firstDraw = true
+  const touch = matchMedia('(pointer: coarse)')
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(24, 1, 1, 240)
   const floor = shadow()
@@ -120,6 +119,11 @@ export function createViewer(
   let activeGift: Gift | undefined
   let accessory = new T.Group()
   let photo: HTMLImageElement | undefined
+  function appearance(g?: Gift) {
+    if (!g) return ''
+    const { quantity, photo, ...visible } = g
+    return JSON.stringify(visible)
+  }
   function releaseAccessory() {
     if (activeGift?.kind === 'frame' || activeGift?.kind === 'box') {
       accessory.traverse((o) => {
@@ -130,12 +134,16 @@ export function createViewer(
   }
   function renderAccessory() {
     if (!activeGift) return
-    accessory = createAccessory(activeGift, env, photo?.naturalWidth ? photo : undefined)
+    accessory = gifts.createAccessory(activeGift, env, photo?.naturalWidth ? photo : undefined)
     scene.add(accessory)
   }
+  let needsThumbs = false
+  let visible = false
   function refresh() {
-    render()
+    needsThumbs = true
     clearTimeout(thumbTimer)
+    if (!visible) return
+    render()
     thumbTimer = window.setTimeout(thumbnails, 350)
   }
   let width = 1,
@@ -157,34 +165,81 @@ export function createViewer(
     camera.position.y += cy
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
+    if (firstDraw && previous) {
+      firstDraw = false
+      onFirstDraw()
+    }
   }
   function render() {
-    if (!request)
+    if (visible && !request)
       request = requestAnimationFrame(() => {
         request = 0
-        draw()
+        if (visible) draw()
       })
   }
+  let moving = false
+  let settle = 0
+  // On high-density touchscreens only, use one logical pixel per screen
+  // pixel while moving. Restore fine detail once the gesture finishes.
+  function resolution() {
+    const maxPixels = touch.matches ? 1_600_000 : 4_410_000
+    const scale = Math.min(
+      window.devicePixelRatio || 1,
+      moving ? 1 : 2,
+      2100 / Math.max(width, height),
+      Math.sqrt(maxPixels / (width * height)),
+    )
+    const w = Math.max(1, Math.round(width * scale)),
+      h = Math.max(1, Math.round(height * scale))
+    if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false)
+  }
+  function interactive() {
+    if (!touch.matches || window.devicePixelRatio <= 1) return
+    clearTimeout(settle)
+    if (!moving) {
+      moving = true
+      resolution()
+    }
+    settle = window.setTimeout(() => {
+      moving = false
+      resolution()
+      render()
+    }, 160)
+  }
   function size() {
-    width = Math.max(1, canvas.clientWidth)
-    height = Math.max(1, canvas.clientHeight)
-    const scale = Math.min(window.devicePixelRatio || 1, 2, 2100 / Math.max(width, height))
-    renderer.setSize(Math.round(width * scale), Math.round(height * scale), false)
-    render()
+    // The keyboard hides the canvas during text entry. Keep the last
+    // usable buffer for saved thumbnails and resume on the next resize.
+    visible = !!(canvas.clientWidth && canvas.clientHeight && !document.hidden)
+    if (!visible) {
+      clearTimeout(thumbTimer)
+      return
+    }
+    width = canvas.clientWidth
+    height = canvas.clientHeight
+    resolution()
+    if (needsThumbs) refresh()
+    else render()
   }
   const resize = new ResizeObserver(size)
   resize.observe(canvas)
   size()
   let overview = ''
-  function thumbnails() {
+  function thumbnails(force = false) {
+    if (!force && !visible) return
+    if (!force && (moving || animation)) {
+      thumbTimer = window.setTimeout(thumbnails, 450)
+      return
+    }
+    needsThumbs = false
     thumbTimer = 0
     const result: string[] = []
     const target = document.createElement('canvas')
-    target.width = target.height = 144
+    const cell = touch.matches ? 100 : 144
+    target.width = target.height = cell
     const ctx = target.getContext('2d')!
     // Draw one small contact sheet. Only read the GPU buffer once,
     // so a metal change doesn't trigger six full-resolution downloads.
-    const n = Math.max(1, Math.min(Math.floor(canvas.width / 3), Math.floor(canvas.height / 2), 144))
+    const n = Math.max(1, Math.min(Math.floor(canvas.width / 3), Math.floor(canvas.height / 2), cell))
     renderer.setScissorTest(true)
     views.forEach((key, i) => {
       const x = (i % 3) * n,
@@ -200,8 +255,8 @@ export function createViewer(
     sheet.height = 2 * n
     sheet.getContext('2d')!.drawImage(canvas, 0, canvas.height - 2 * n, 3 * n, 2 * n, 0, 0, 3 * n, 2 * n)
     views.forEach((_, i) => {
-      ctx.clearRect(0, 0, 144, 144)
-      ctx.drawImage(sheet, (i % 3) * n, i < 3 ? 0 : n, n, n, 0, 0, 144, 144)
+      ctx.clearRect(0, 0, cell, cell)
+      ctx.drawImage(sheet, (i % 3) * n, i < 3 ? 0 : n, n, n, 0, 0, cell, cell)
       result.push(target.toDataURL())
     })
     draw()
@@ -209,7 +264,35 @@ export function createViewer(
     onThumbs(result)
   }
   let previous: Design | undefined
-  function update(d: Design, mode: Light, preview?: Gift, openBox = false) {
+  let lastBox = false
+  let pending = false
+  async function update(d: Design, mode: Light, preview?: Gift, openBox = false) {
+    // An older import may finish after the user switched designs or
+    // dismissed an accessory. Never display or save the stale selection.
+    const token = ++version
+    pending = true
+    const work: Promise<unknown>[] = []
+    if (!parts && (d.panel || d.inlay || d.mount || d.cluster || d.divider))
+      work.push(
+        import('./specialty').then((mod) => {
+          parts = mod
+        }),
+      )
+    if (preview) {
+      const needsCase = preview.kind === 'frame' || preview.kind === 'box'
+      if (!gifts || needsCase)
+        work.push(
+          import('./accessories').then(async (mod) => {
+            gifts = mod
+            if (needsCase) await mod.preloadKeepsakes()
+          }),
+        )
+    }
+    if (d.engraving?.style === 'script') work.push(preloadEngraving())
+    if (work.length) await Promise.all(work)
+    if (token !== version) return
+    pending = false
+    let dirty = false
     const changeLight = mode !== light
     if (changeLight) {
       light = mode
@@ -229,12 +312,13 @@ export function createViewer(
       d.palm !== previous.palm ||
       d.back !== previous.back
     ) {
+      dirty = true
       dispose(body)
       const m = metals(d)
       bezelShading(m.recess, !d.divider)
       body = createBody(m, d.back === 'open', d.palm === 'sculptured')
       body.add(createBezel(m.gold, !d.divider), createReliefs(m))
-      if (d.divider) body.add(createDividers(d.divider, accentColor(d.divider), m.gold, env))
+      if (d.divider) body.add(parts.createDividers(d.divider, accentColor(d.divider), m.gold, env))
       scene.add(body)
     }
     if (
@@ -250,6 +334,7 @@ export function createViewer(
       ((panelStone(d) || d.mount || d.inlay || d.panel) &&
         (d.karat !== previous.karat || d.metal !== previous.metal || d.finish !== previous.finish))
     ) {
+      dirty = true
       dispose(gem)
       const c = d.cluster
       if (d.panel) {
@@ -259,22 +344,31 @@ export function createViewer(
           karat: p.karat ?? d.karat,
           metal: p.style === 'domed' ? d.metal : p.white ? 'white' : 'yellow',
         })
-        gem = createPanel(p.style, gold, env, accentColor(p.accent))
+        gem = parts.createPanel(p.style, gold, env, accentColor(p.accent))
         if (p.mark === 'custom' && d.artwork) gem.add(createCustomTop(d.artwork, gold))
         if (p.mark === 'english' || p.mark === 'antique') {
           const ink = gold.clone()
           ink.color.multiplyScalar(p.mark === 'english' ? 0.63 : 0.03)
           ink.roughness = 0.34
-          gem.add(createInlay(p.initials, 'english', ink, 'domed'))
+          gem.add(parts.createInlay(p.initials, 'english', ink, 'domed'))
         }
-      } else if (c) gem = createCluster(c.code, c.surround, c.center, env, d.back === 'open')
+      } else if (c) gem = parts.createCluster(c.code, c.surround, c.center, env, d.back === 'open')
       else gem = createGem(d.stone, d.cut, env, d.back === 'open', panelStone(d), metals(d).gold)
-      if (d.inlay) gem.add(createInlay(d.inlay.initials || 'A', d.inlay.font, metals(d).gold, d.stone))
+      if (d.inlay)
+        gem.add(parts.createInlay(d.inlay.initials || 'A', d.inlay.font, metals(d).gold, d.stone))
       if (d.mount) {
         const m = d.mount
         const [num, den] = m.weight.split('-').map(Number)
         gem.add(
-          createInset(m.style, accentColor(m.inset), num / den, metals(d).gold, env, d.size, d.stone),
+          parts.createInset(
+            m.style,
+            accentColor(m.inset),
+            num / den,
+            metals(d).gold,
+            env,
+            d.size,
+            d.stone,
+          ),
         )
       }
       scene.add(gem)
@@ -297,6 +391,7 @@ export function createViewer(
           d.karat !== previous.karat ||
           d.finish !== previous.finish))
     ) {
+      dirty = true
       dispose(engraving)
       engraving = a ? createEngraving(a, d.size, metals(d).gold) : new T.Group()
       scene.add(engraving)
@@ -305,6 +400,7 @@ export function createViewer(
     body.visible = gem.visible = engraving.visible = !preview
     if (preview?.kind !== activeGift?.kind) {
       cancelAnimationFrame(animation)
+      animation = 0
       current = pose('Perspective', false, preview)
     }
     if (preview?.photo !== activeGift?.photo) {
@@ -322,21 +418,29 @@ export function createViewer(
         image.src = preview.photo
       }
     }
-    const rebuild = activeGift !== preview || changeLight
+    // Quantities affect only pricing. Skip geometry, shadow and six
+    // thumbnails when an otherwise identical item's count changes.
+    const rebuild =
+      changeLight ||
+      activeGift?.photo !== preview?.photo ||
+      (activeGift !== preview && appearance(activeGift) !== appearance(preview))
     if (rebuild) {
+      dirty = true
       releaseAccessory()
       accessory = new T.Group()
       activeGift = preview
       if (activeGift) renderAccessory()
     }
     if (activeGift) {
-      if (activeGift.kind === 'box') setBoxOpen(accessory, openBox ? 1 : 0)
-      if (rebuild || activeGift.kind === 'box') {
+      if (activeGift.kind === 'box') gifts.setBoxOpen(accessory, openBox ? 1 : 0)
+      if (rebuild || (activeGift.kind === 'box' && lastBox !== openBox)) {
+        dirty = true
         floor.visible = false
         contact.bake(scene, accessory)
       }
     }
-    refresh()
+    lastBox = openBox
+    if (dirty) refresh()
   }
   function go(shot: Shot, inscription = !!previous?.engraving) {
     cancelAnimationFrame(animation)
@@ -353,18 +457,21 @@ export function createViewer(
         cz: from.cz + (to.cz - from.cz) * f,
         frame: from.frame + (to.frame - from.frame) * f,
       }
-      draw()
-      if (t < 1) animation = requestAnimationFrame(move)
+      if (t < 1) interactive()
+      if (visible) draw()
+      animation = t < 1 ? requestAnimationFrame(move) : 0
     }
     animation = requestAnimationFrame(move)
   }
   function zoom(factor: number) {
     cancelAnimationFrame(animation)
+    animation = 0
     current.frame = T.MathUtils.clamp(current.frame / factor, 12, 60)
     render()
   }
   function orbit(dx: number, dy: number) {
     cancelAnimationFrame(animation)
+    animation = 0
     current.q.multiply(new Q().setFromEuler(new T.Euler(-dy, -dx, 0, 'YXZ')))
     onOrbit()
     render()
@@ -372,11 +479,21 @@ export function createViewer(
   const pointers = new Map<number, T.Vector2>()
   const events = new AbortController(),
     opts = { signal: events.signal }
+  document.addEventListener('visibilitychange', size, opts)
+  canvas.addEventListener(
+    'webglcontextlost',
+    () => {
+      pointers.clear()
+      visible = false
+      clearTimeout(thumbTimer)
+    },
+    opts,
+  )
   canvas.addEventListener(
     'webglcontextrestored',
     () => {
       if (activeGift) contact.bake(scene, accessory)
-      render()
+      size()
     },
     opts,
   )
@@ -397,6 +514,7 @@ export function createViewer(
     (e) => {
       const p = pointers.get(e.pointerId)
       if (!p) return
+      interactive()
       if (pointers.size === 2) {
         const old = distance()
         p.set(e.clientX, e.clientY)
@@ -409,7 +527,11 @@ export function createViewer(
     },
     opts,
   )
-  canvas.addEventListener('lostpointercapture', (e) => pointers.delete(e.pointerId), opts)
+  function release(e: PointerEvent) {
+    pointers.delete(e.pointerId)
+  }
+  for (const type of ['lostpointercapture', 'pointercancel', 'pointerup'] as const)
+    canvas.addEventListener(type, release, opts)
   canvas.addEventListener(
     'wheel',
     (e) => {
@@ -439,13 +561,15 @@ export function createViewer(
     go,
     zoom,
     overview() {
-      if (thumbTimer) {
+      if (pending) return ''
+      if (needsThumbs) {
         clearTimeout(thumbTimer)
-        thumbnails()
+        thumbnails(true)
       }
       return overview
     },
     snapshot() {
+      if (pending) return
       // Export a square close-up with consistent detail even on small screens.
       const [w, h] = [canvas.width, canvas.height]
       renderer.setSize(1600, 1600, false)
@@ -456,6 +580,8 @@ export function createViewer(
       return png
     },
     destroy() {
+      version++
+      clearTimeout(settle)
       resize.disconnect()
       cancelAnimationFrame(request)
       cancelAnimationFrame(animation)

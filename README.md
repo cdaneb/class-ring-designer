@@ -22,6 +22,12 @@ Open [the local studio](http://127.0.0.1:5175/) in a browser with WebGL 2. The d
 - **Save design** stores a name, configuration, estimate and thumbnail in IndexedDB on this device. Saved designs belong to the browser profile and site origin. Clearing site data removes them. Reopening a saved design recalculates prices. Save a design before reloading to keep inscriptions, sizing notes, artwork and frame images. The original files, metadata and filenames are discarded. The stencil and cropped photo stay in the browser.
 - **Share** encodes the design in the URL fragment. Names, fit notes, interior inscriptions, accessory engraving and uploads never enter the link. The link retains the selected engraving treatments and any unresolved charges. Ring top initials are omitted unless explicitly included. Domed lettering preserves a letter count so the estimate survives redaction. Downloaded PNGs can show personal details. A localhost link works on the host computer while the server is running. For remote sharing use the published site with the same fragment.
 
+### Using the studio on a phone
+
+Rotate the phone to place the model and editor side by side. In portrait the preview shrinks when browsing stones. Scroll the editing area to reach settings below the fold. Tap the estimate for the breakdown, **Gifts** for accessories and **Saved** for the local library. **Share via device** opens the system share sheet on supported devices and uses the same filtered link as **Copy link**.
+
+During a drag or pinch the viewer reduces its drawing resolution and restores it at rest. The six angle buttons work with a single tap. The default ring image covers the initial 3D setup. If graphics are unavailable, changes, estimates and local saves still work. **Retry 3D** keeps the current design. An entry saved without a working viewer can have no thumbnail.
+
 ## What is modeled
 
 The studio supports Large, Medium and Miniature styles, 10K, 14K and 18K yellow or white gold, eligible finishes, open or closed backs, smooth and sculptured palmsides and the Ultrium Battle ring. The finger bore stays fixed at 19 mm for comparison. The 12 × 10, 10 × 8 and 7 × 5 mm measurements are stone seats. This preview cannot determine finger fit.
@@ -65,24 +71,28 @@ See the original [project plan](docs/West-Point-2028-Plan.md) and the [catalog p
 | src/model/engraving.ts | Curved lettering and stencil-based incisions |
 | src/model/accessories.ts, accessoryShadow.ts, ovalGifts.ts, crestGifts.ts, keepsakes.ts | Gift models, lighting and camera poses |
 | scripts/academy-die.mjs | Reproducible relief geometry for the Academy side |
+| src/model/dieDetail.ts, die.worker.ts | Relief normal and shadow calculation with main-thread fallback |
+| src/mobile.css, useMobileViewport.ts | Phone and tablet layouts, safe areas and software keyboard handling |
 | src/model/studio.ts, viewer.ts | HDR lighting, material reflections, cameras and rendering |
 
 ## Checks and static build
 
 ```sh
+npx playwright install chromium webkit
 npm test
 npm run build
+npm run check:pages
 npm run preview
 ```
 
 In a second terminal, run the browser checks against the preview server.
 
 ```sh
-npx playwright install chromium
 BASE_URL=http://127.0.0.1:4175/ npm run test:browser
+npm run test:mobile
 ```
 
-The tests cover independent pricing fixtures, compatibility, malformed and legacy links, persistence, sharing, undo and redo, PNG export, camera controls, image validation, cross-profile redaction, multiple rings, all accessory base rates and narrow touch layouts. Browser checks use Chromium with software WebGL. Actual phones, Safari, graphics hardware and sustained production traffic still need testing. The viewer loads separately and includes Three.js, which accounts for the build's large-chunk advisory.
+The tests cover independent pricing fixtures, compatibility, malformed and legacy links, persistence, sharing, undo and redo, PNG export, camera controls, image validation, cross-profile redaction, multiple rings, all accessory base rates and narrow touch layouts. The mobile suite emulates phone and tablet viewports in Chromium and WebKit. It includes simulated keyboard and safe-area changes. Chromium also checks multi-touch input, a lost graphics context, WebGL unavailability, retry and blocked workers. Native sharing is stubbed for privacy. The Pages check serves the production build under a project subfolder on loopback. See the [manual release guide](docs/GitHub-Pages.md) for the traffic test, hardware checks and hosting limits. The viewer loads separately and includes Three.js, which accounts for the build's large-chunk advisory.
 
 If the stone catalog order, geometry or materials change, regenerate the swatches while the Vite **development** server is running.
 
@@ -93,10 +103,10 @@ node scripts/panel-swatches.mjs
 node scripts/gift-swatches.mjs
 ```
 
-Run `node scripts/academy-die.mjs` with the development server running to rebuild the Academy elevation after changing its contours. Regenerate the gift swatches afterwards.
+Run `node scripts/academy-die.mjs` with the development server running to rebuild the Academy elevation after changing its contours. Follow with `node scripts/mobile-assets.mjs` to make the shipped lossless WebP height maps from both PNG masters. The script requires `cwebp` and checks the decoded maps pixel for pixel. Regenerate the gift swatches afterwards. Run `node scripts/poster.mjs` to refresh the starting image after changing the default design, framing or lighting. These generated files are committed, so normal builds need none of these regeneration steps.
 
 ## Manual hosting
 
-Vite produces the static site in `dist/`. Relative URLs support a nested folder such as `/class-ring-visualizer/`. Keep its trailing slash. For an existing static website, copy the contents of the built directory into the intended site folder, preserving the assets and inlay-fonts directories. If the website has a build step, copy into its final output before deployment. Test the final path, a shared link and a clean browser profile before announcing it.
+Use `npm run package:pages` on macOS to build, check and zip the site. The publishable files are the contents of `dist/`, also packaged in `West-Point-2028-site.zip`. Both are ignored by Git. The project has no automatic deployment workflow.
 
-There is no automatic deployment workflow. The site requires no credentials or server-side database. Confirm artwork permissions before public use. For rollback, restore the prior site folder or rebuild the previous source revision and publish its complete output.
+See [Publishing the Ring Studio on GitHub Pages](docs/GitHub-Pages.md) for how to add those files to your website and verify the release. Confirm artwork permissions before public use.

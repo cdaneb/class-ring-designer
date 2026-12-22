@@ -298,13 +298,6 @@
     font-size: 10px;
   }
 }
-@media (max-height: 655px) and (max-width: 900px) {
-  .picker {
-    height: 72dvh;
-    min-height: 355px;
-    flex: auto;
-  }
-}
 .accents {
   border-bottom: none;
   margin-bottom: 0;

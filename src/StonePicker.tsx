@@ -23,19 +23,23 @@ import {
   type Cut,
 } from './stones'
 import atlas from './stone-swatches.webp'
+import defaultSwatches from './onyx-swatches.webp'
 import './stones.css'
 
 export function Jewel({ stone, cut }: { stone: Stone; cut: Cut }) {
   const i = renderKeys.indexOf(stone.id + '/' + cut)
+  const starter = stone.id === 'onyx'
   const rows = Math.ceil(renderKeys.length / 12)
   return (
     <span
       aria-hidden="true"
       className="jewel"
       style={{
-        backgroundImage: 'url(' + atlas + ')',
-        backgroundSize: '1200% ' + rows * 100 + '%',
-        backgroundPosition: ((i % 12) / 11) * 100 + '% ' + (Math.floor(i / 12) / (rows - 1)) * 100 + '%',
+        backgroundImage: 'url(' + (starter ? defaultSwatches : atlas) + ')',
+        backgroundSize: starter ? '300% 100%' : '1200% ' + rows * 100 + '%',
+        backgroundPosition: starter
+          ? i * 50 + '% 0%'
+          : ((i % 12) / 11) * 100 + '% ' + (Math.floor(i / 12) / (rows - 1)) * 100 + '%',
       }}
     />
   )
@@ -192,7 +196,11 @@ export function StonePicker({ d, change, close }: Controls & { close: () => void
             <input
               type="search"
               value={query}
-              placeholder="Name or month"
+              placeholder="Name, month"
+              enterKeyHint="search"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+              }}
               aria-label="Search stones"
               onChange={(e) => {
                 setQuery(e.target.value)

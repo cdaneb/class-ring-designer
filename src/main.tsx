@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useMobileViewport } from './useMobileViewport'
+import poster from './starting-ring.webp'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowLeft,
@@ -64,6 +66,7 @@ import {
   type RingEditor,
 } from './GiftControls'
 import { giftNames } from './gifts'
+import './mobile.css'
 const giftViews = ['Overview', 'Front', 'Right', 'Left', 'Back', 'Detail']
 
 type Panel = 'price' | 'save' | 'library' | 'share'
@@ -126,6 +129,7 @@ function hasInitials(d: Design) {
   return !!(d.inlay?.initials || d.panel?.initials?.replaceAll('_', ''))
 }
 function App() {
+  useMobileViewport()
   const [master, setDesign] = useState(() => parseDesign(location.hash) ?? initial)
   const [picking, setPicking] = useState(false)
   const [shopping, setShopping] = useState(false)
@@ -165,6 +169,10 @@ function App() {
   const [full, setFull] = useState(false)
   const [ready, setReady] = useState(false)
   const [failure, setFailure] = useState(false)
+  const [painted, setPainted] = useState(false)
+  const [lost, setLost] = useState(false)
+  const [attempt, retry] = useState(0)
+  const [loading, setLoading] = useState(false)
   const [images, setImages] = useState<string[]>([])
   const [panel, setPanel] = useState<Panel>()
   const [saved, setSaved] = useState<Saved[]>([])
@@ -276,17 +284,43 @@ function App() {
   }
   useEffect(() => {
     let active = true
+    const surface = canvas.current!
+    const pause = () => {
+      if (active) setLost(true)
+    }
+    const resume = () => {
+      if (active) setLost(false)
+    }
+    surface.addEventListener('webglcontextlost', pause)
+    surface.addEventListener('webglcontextrestored', resume)
     import('./model/viewer')
       .then(async (mod) => {
         await mod.prepare()
         if (!active) return
-        api.current = mod.createViewer(canvas.current!, () => setShot(null), setImages)
+        api.current = mod.createViewer(
+          surface,
+          () => setShot(null),
+          setImages,
+          () => {
+            if (active) setPainted(true)
+          },
+        )
         setReady(true)
       })
       .catch((e) => {
-        console.error(e)
+        if (!active) return
+        console.warn('3D preview unavailable', e)
         setFailure(true)
       })
+    return () => {
+      active = false
+      surface.removeEventListener('webglcontextlost', pause)
+      surface.removeEventListener('webglcontextrestored', resume)
+      api.current?.destroy()
+      api.current = null
+    }
+  }, [attempt])
+  useEffect(() => {
     library()
       .then(setSaved)
       .catch(() => setUnavailable(true))
@@ -326,15 +360,43 @@ function App() {
     window.addEventListener('hashchange', hash)
     window.addEventListener('keydown', esc)
     return () => {
-      active = false
-      api.current?.destroy()
       window.removeEventListener('keydown', esc)
       window.removeEventListener('hashchange', hash)
     }
   }, [])
   useEffect(() => {
-    if (ready) api.current?.update(d, light, edit?.gift, openBox)
-  }, [ready, d, light, edit, openBox])
+    if (!ready || lost || !api.current) return
+    let active = true
+    const timer = window.setTimeout(() => {
+      if (active) setLoading(true)
+    }, 160)
+    api.current
+      .update(d, light, edit?.gift, openBox)
+      .catch((e) => {
+        if (!active) return
+        console.warn('Preview could not be prepared', e)
+        setReady(false)
+        setFailure(true)
+      })
+      .finally(() => {
+        clearTimeout(timer)
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [ready, d, light, edit, openBox, lost])
+  function retryViewer() {
+    setFailure(false)
+    setLost(false)
+    setReady(false)
+    setPainted(false)
+    setLoading(false)
+    setImages([])
+    setShot('Perspective')
+    retry((v) => v + 1)
+  }
   async function save() {
     if (!name.trim()) return
     try {
@@ -343,7 +405,7 @@ function App() {
         name: name.trim(),
         design: d,
         total: price(d),
-        image: api.current?.overview() ?? '',
+        image: ready && !lost && !loading ? (api.current?.overview() ?? '') : '',
       }
       setSaved(await library({ add }))
       close()
@@ -416,11 +478,13 @@ function App() {
           >
             <Gift />
             <span>Accessories</span>
+            <small>Gifts</small>
             {itemCount > 0 && <b>{itemCount}</b>}
           </button>
           <button className="my-designs" aria-label="My designs" onClick={() => setPanel('library')}>
             <Bookmark />
             <span>My designs</span>
+            <small>Saved</small>
             {saved.length > 0 && <b>{saved.length}</b>}
           </button>
           <button
@@ -436,13 +500,13 @@ function App() {
           </button>
         </nav>
       </header>
-      <main>
+      <main className={picking ? 'browsing' : undefined}>
         <section
           aria-label={edit ? 'Interactive accessory' : 'Interactive ring'}
           className={'studio ' + (full ? 'full ' : '') + light}
         >
           <div className="tools between">
-            <label className="light" hidden={failure}>
+            <label className="light" hidden={failure || lost}>
               <Sun />
               {light}
               <ChevronDown size={14} />
@@ -458,7 +522,7 @@ function App() {
             </label>
             <div className="row">
               {!draft && (past.current.length > 0 || future.current.length > 0) && (
-                <>
+                <div className="history">
                   <button
                     className="icon-btn"
                     disabled={!past.current.length}
@@ -477,9 +541,9 @@ function App() {
                   >
                     <Redo2 />
                   </button>
-                </>
+                </div>
               )}
-              {ready && (
+              {ready && !lost && !loading && (
                 <IconButton
                   label={edit ? 'Download accessory image' : 'Download ring image'}
                   click={download}
@@ -492,25 +556,40 @@ function App() {
               </IconButton>
             </div>
           </div>
-          <div className="stage">
+          <div className="stage" aria-busy={!failure && !lost && (!painted || loading)}>
             <canvas
+              key={attempt}
               ref={canvas}
-              tabIndex={0}
+              hidden={failure || lost}
+              tabIndex={ready && !lost ? 0 : -1}
               aria-label={
                 '3D ' +
                 (edit ? giftNames[edit.gift.kind] : 'ring') +
                 '. Drag or use arrow keys to rotate. Scroll, pinch or use plus and minus to zoom.'
               }
             />
-            {!ready && (
-              <div className="placeholder">
-                {failure
-                  ? '3D preview needs WebGL 2. Pricing is still available.'
-                  : 'Preparing the ring…'}
+            {!painted && !failure && !lost && !location.hash && !edit && d === initial && (
+              <img className="poster" src={poster} alt="" fetchPriority="high" />
+            )}
+            {(failure || lost) && (
+              <div className="preview-error" role="alert">
+                <span>
+                  {lost
+                    ? '3D paused. Waiting for graphics to recover.'
+                    : '3D preview unavailable. You can still customize, price and save.'}
+                </span>
+                <button className="outline" onClick={retryViewer}>
+                  Retry 3D
+                </button>
+              </div>
+            )}
+            {!failure && !lost && (!painted || loading) && (
+              <div className="loading" aria-live="polite">
+                {painted ? 'Updating preview…' : 'Preparing 3D…'}
               </div>
             )}
           </div>
-          <div className="zoom" hidden={failure}>
+          <div className="zoom" hidden={failure || lost}>
             <IconButton label="Zoom in" click={() => api.current?.zoom(1.22)}>
               <Plus />
             </IconButton>
@@ -521,7 +600,7 @@ function App() {
               <RotateCcw />
             </IconButton>
           </div>
-          <div className="gallery" hidden={failure}>
+          <div className="gallery" hidden={failure || lost}>
             <div className="hint">
               <Rotate3D />
               Drag to rotate <i /> <span>Scroll</span>
@@ -963,6 +1042,23 @@ function App() {
             <Copy />
             Copy link
           </button>
+          {typeof navigator.share === 'function' && (
+            <button
+              className="outline share-device"
+              onClick={async () => {
+                try {
+                  await navigator.share({ title: 'West Point · Class of 2028', url: link })
+                  close()
+                } catch (e) {
+                  if (!(e instanceof Error && e.name === 'AbortError'))
+                    document.querySelector<HTMLInputElement>('dialog input[readonly]')?.select()
+                }
+              }}
+            >
+              <Share2 />
+              Share via device
+            </button>
+          )}
         </Dialog>
       )}
       <div role="status">{status}</div>

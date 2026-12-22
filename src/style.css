@@ -229,14 +229,6 @@ main {
 .stage canvas:active {
   cursor: grabbing;
 }
-.placeholder {
-  position: absolute;
-  top: 45%;
-  width: 100%;
-  text-align: center;
-  color: #605d55;
-  font-size: 14px;
-}
 .zoom {
   position: absolute;
   right: 32px;
@@ -892,19 +884,6 @@ input {
   }
   .brand strong {
     font-size: 23px;
-  }
-}
-@media (max-height: 655px) and (max-width: 900px) {
-  main {
-    display: block;
-    height: auto;
-  }
-  .config {
-    overflow: visible;
-  }
-  .total {
-    position: sticky;
-    bottom: 0;
   }
 }
 @media print {

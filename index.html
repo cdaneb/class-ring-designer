@@ -2,11 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#faf9f6" />
   <meta name="description" content="Design and compare West Point Class of 2028 rings in 3D with itemized catalog estimates." />
   <link rel="icon" href="./crest.svg" />
+  <link rel="preload" href="/src/model/class-elevation.webp" as="image" fetchpriority="low" />
+  <link rel="preload" href="/src/model/academy-elevation.webp" as="image" fetchpriority="low" />
   <title>West Point · 2028 Ring Studio</title>
 </head>
-<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+<body>
+  <div id="root"></div>
+  <noscript>Enable JavaScript to design a West Point class ring and view the price estimate.</noscript>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
 </html>

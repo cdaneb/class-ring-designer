@@ -8,7 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4175",
     "test:browser": "node tests/browser.mjs && node tests/engraving-browser.mjs",
-    "format": "prettier --write src tests vite.config.ts"
+    "format": "prettier --write src tests vite.config.ts",
+    "check:pages": "node tests/pages.mjs",
+    "test:mobile": "node tests/mobile.mjs",
+    "package:pages": "npm run build && npm run check:pages && cd dist && zip -q -X -r - . > ../West-Point-2028-site.zip"
   },
   "keywords": [],
   "author": "",

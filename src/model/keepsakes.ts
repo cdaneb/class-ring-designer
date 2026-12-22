@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { shoulderPoint } from './body'
-import academyUrl from './academy-elevation.png'
-import classUrl from './class-elevation.png'
+import academyUrl from './academy-elevation.webp'
+import classUrl from './class-elevation.webp'
 
 type Photo = HTMLImageElement | HTMLCanvasElement
 const { PI, sin, cos } = Math
@@ -16,7 +16,12 @@ export function preloadKeepsakes(): Promise<void> {
     crest = new Image()
     academy.src = academyUrl
     crest.src = classUrl
-    loading = Promise.all([academy.decode(), crest.decode()]).then(() => {})
+    loading = Promise.all([academy.decode(), crest.decode()])
+      .then(() => {})
+      .catch((error) => {
+        loading = undefined
+        throw error
+      })
   }
   return loading
 }

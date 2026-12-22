@@ -57,10 +57,20 @@ try {
         i++
       }
     console.log('Rendered ' + i + ' stone and cut combinations.')
-    return sheet.toDataURL('image/webp', 0.95).split(',')[1]
+    // The initial ring shows only the three onyx cuts. Keep them in a
+    // separate row so phones can wait to fetch the rest until browsing.
+    if (stones[0].id !== 'onyx' || stones[0].cuts.length !== 3) throw Error('Unexpected onyx layout')
+    const row = document.createElement('canvas')
+    row.width = 3 * w
+    row.height = h
+    row.getContext('2d').drawImage(sheet, 0, 0)
+    return [sheet.toDataURL('image/webp', 0.9), row.toDataURL('image/webp', 0.95)].map(
+      (s) => s.split(',')[1],
+    )
   })
   if (errors.length) throw Error(errors.join('\n'))
-  await writeFile('src/stone-swatches.webp', Buffer.from(atlas, 'base64'))
+  await writeFile('src/stone-swatches.webp', Buffer.from(atlas[0], 'base64'))
+  await writeFile('src/onyx-swatches.webp', Buffer.from(atlas[1], 'base64'))
 } finally {
   await browser.close()
 }
