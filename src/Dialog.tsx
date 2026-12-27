@@ -29,7 +29,12 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
+    const opener = document.activeElement
     ref.current?.showModal()
+    // Return keyboard users to where they were.
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+    }
   }, [])
   return (
     <dialog

@@ -1,7 +1,8 @@
 /* Tabs, choices and review for the grouped ring options. mobile.css loads after this file. */
 .steps {
   position: sticky;
-  top: 0;
+  /* Browsers measure from inside the panel's padding, which would leave a gap above. */
+  top: calc(-1 * var(--pad));
   z-index: 2;
   display: flex;
   margin-top: 12px;
@@ -80,6 +81,18 @@ aside .config {
   width: 20px;
   height: 20px;
   border: 2px solid #fff;
+}
+.extra-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: #646760;
+}
+.extra-note button {
+  min-height: 44px;
+  font-weight: 650;
+  color: #77613d;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .review-group {
   padding: 12px 0;

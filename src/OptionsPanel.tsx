@@ -52,6 +52,7 @@ export function OptionsPanel({
     if (focus) panel.current?.querySelector<HTMLElement>('#tab-' + next)?.focus()
   }
   function keys(e: KeyboardEvent) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
     const at = shown.indexOf(step)
     const to = {
       ArrowRight: (at + 1) % shown.length,
@@ -204,6 +205,17 @@ export function OptionsPanel({
                 pick: () => change({ size }),
               })),
             )}
+          {extra ? (
+            <p className="extra-note between">
+              <span>{capital(d.size) + ' · ' + measurements[d.size] + ' mm'}</span>
+              <button onClick={() => openPanel('guide')}>Catalog guide</button>
+            </p>
+          ) : (
+            d.family === 'gold' &&
+            d.size === 'miniature' && (
+              <p className="divider-note">The gold Miniature is an accessory ring.</p>
+            )
+          )}
           {d.family === 'battle' ? (
             <p className="divider-note">Ultrium has one finish.</p>
           ) : (

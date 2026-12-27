@@ -320,7 +320,8 @@ aside {
 .config {
   flex: 1;
   overflow: auto;
-  padding: clamp(25px, 4.6vh, 60px) var(--edge) 28px;
+  --pad: clamp(25px, 4.6vh, 60px);
+  padding: var(--pad) var(--edge) 28px;
   scrollbar-width: thin;
 }
 .unfinished {
@@ -666,7 +667,8 @@ input {
     padding: 14px 0;
   }
   .config {
-    padding-block: 22px;
+    --pad: 22px;
+    padding-bottom: 22px;
   }
 
   .total {
@@ -786,7 +788,8 @@ input {
     border: none;
   }
   .config {
-    padding-block: 19px;
+    --pad: 19px;
+    padding-bottom: 19px;
   }
   .heading h1 {
     font-size: 30px;

@@ -284,24 +284,81 @@ const checks = {
     await p.getByRole('tab', { name: 'Ring' }).click()
     assert.equal(await p.locator('.config').evaluate((e) => e.scrollTop), 0)
   },
-  async 'the sticky tabs never cover the focused control'(p) {
-    await p.setViewportSize({ width: 390, height: 700 })
-    await p.goto(url)
-    for (const name of ['Ring', 'Stone', 'Review']) {
-      await openStep(p, name)
-      // Safari skips buttons when tabbing, so focus each control directly, from the last one up.
-      const controls = await p
-        .getByRole('tabpanel', { name })
-        .locator('button:enabled, summary')
-        .filter({ visible: true })
-        .all()
-      await p.locator('.config').evaluate((e) => e.scrollTo(0, e.scrollHeight))
-      for (const control of controls.reverse()) {
-        await control.focus()
-        const top = await control.evaluate((e) => e.getBoundingClientRect().top)
-        const tabs = await p.locator('.steps').boundingBox()
-        assert.ok(top >= tabs.y + tabs.height - 1, name + ': ' + (await control.innerText()))
+  async 'nothing shows above the sticky tabs, and they never cover the focused control'(p) {
+    for (const [width, height] of [...screens, [390, 700]]) {
+      await p.setViewportSize({ width, height })
+      await p.goto(url)
+      for (const name of ['Ring', 'Stone', 'Review']) {
+        await openStep(p, name)
+        if (name === 'Stone')
+          for (const label of ['Special setting', 'Base dividers'])
+            await p.locator('.config summary', { hasText: label }).click()
+        // Safari skips buttons when tabbing, so focus each control directly, from the last one up.
+        const controls = await p
+          .getByRole('tabpanel', { name })
+          .locator('button:enabled, summary')
+          .filter({ visible: true })
+          .all()
+        const panel = p.locator('.config')
+        await panel.evaluate((e) => e.scrollTo(0, e.scrollHeight))
+        const room = await panel.evaluate((e) => e.scrollTop)
+        const [tabs, frame] = [await p.locator('.steps').boundingBox(), await panel.boundingBox()]
+        if (room > 150) assert.ok(Math.abs(tabs.y - frame.y) <= 1, width + ' gap ' + (tabs.y - frame.y))
+        for (const control of controls.reverse()) {
+          await control.focus()
+          const top = await control.evaluate((e) => e.getBoundingClientRect().top)
+          const { y, height: tall } = await p.locator('.steps').boundingBox()
+          // A control that is mostly in view stays put, so allow blank padding under the tabs.
+          assert.ok(top >= y + tall - 12, width + ' ' + name + ': ' + (await control.innerText()))
+        }
       }
+    }
+  },
+  async 'step tabs leave browser shortcuts alone'(p) {
+    await p.goto(url)
+    await openStep(p, 'Stone')
+    const canceled = await p
+      .getByRole('tab', { name: 'Stone' })
+      .evaluate((tab) =>
+        ['altKey', 'metaKey', 'ctrlKey'].map(
+          (key) =>
+            !tab.dispatchEvent(
+              new KeyboardEvent('keydown', {
+                key: 'ArrowLeft',
+                [key]: true,
+                bubbles: true,
+                cancelable: true,
+              }),
+            ),
+        ),
+      )
+    assert.deepEqual(canceled, [false, false, false])
+    assert.equal(await p.locator('[role=tab][aria-selected=true]').innerText(), 'Stone')
+  },
+  async 'a gold Miniature says it is an accessory and shows its size'(p) {
+    await p.goto(url)
+    await choose(p, 'Ring', /^Miniature/)
+    await p.getByText('The gold Miniature is an accessory ring.').waitFor()
+    await choose(p, 'Ring', /^Large/)
+    await button(p, 'Accessories').click()
+    await button(p, /^Miniature ring/).click()
+    await p.getByText('Miniature · 7 × 5 mm').waitFor()
+    await button(p, 'Catalog guide').click()
+    await dialog(p).getByText('401.213.9930').waitFor()
+    await p.keyboard.press('Escape')
+    await dialog(p).waitFor({ state: 'detached' })
+    await button(p, 'Add to estimate').waitFor()
+  },
+  async 'closing a dialog returns to the button that opened it'(p) {
+    await p.goto(url)
+    await openStep(p, 'Review')
+    for (const name of ['Order summary', 'Catalog guide', 'Compare designs']) {
+      await button(p, name).focus()
+      await p.keyboard.press('Enter')
+      await dialog(p).waitFor()
+      await p.keyboard.press('Escape')
+      await dialog(p).waitFor({ state: 'detached' })
+      assert.equal(await p.evaluate(() => document.activeElement.innerText.trim()), name)
     }
   },
   async 'finishes are pictured and priced'(p) {
