@@ -15,7 +15,7 @@ This is an independent West Point Class of 2028 design preview and catalog estim
 ## Trace a design change
 
 1. Start with `Design`, `choices`, `initial` and `normalize` in `src/catalog.ts`. Use `selectStone` for stone transitions. Enforce compatibility in the domain layer so restored designs and shared links follow the same rules as the controls. Check that removed options also lose their charges.
-2. Follow `change`, `apply` and undo/redo in `src/main.tsx`. Editors live in `StonePicker.tsx`, `TopControls.tsx`, `SettingControls.tsx`, `PersonalizationControls.tsx` and `GiftControls.tsx`. Accessory and additional-ring drafts affect the preview estimate before Add or Update commits them. Back must discard drafts. Additional rings cannot contain nested orders.
+2. Follow `change`, `apply` and `travel` in `src/main.tsx` and the undo rules in `src/history.ts`. Editors live in `StonePicker.tsx`, `TopControls.tsx`, `SettingControls.tsx`, `PersonalizationControls.tsx` and `GiftControls.tsx`. Accessory and additional-ring drafts affect the preview estimate before Add or Update commits them. Back must discard drafts. Additional rings cannot contain nested orders.
 3. For a new field, check pricing, URL parsing and serialization, private storage, history comparison, viewer rebuild conditions and swatch generation. Test switching away from the option as well as selecting it.
 4. Keep keyboard and touch alternatives for 3D actions. Check component CSS alongside `src/style.css` and the last-loaded `src/mobile.css`. `useMobileViewport.ts` handles the software keyboard. Keep the active input reachable, and check the price and save controls in both orientations.
 
@@ -23,6 +23,7 @@ This is an independent West Point Class of 2028 design preview and catalog estim
 
 - Use whole USD amounts and retain page references on estimate lines. Size-indexed stone prices follow Large, Medium, Miniature order. Check `stones.ts`, `extras.ts`, `clusterPrices.ts`, `panels.ts`, `personalization.ts` and `gifts.ts` for option-specific rules.
 - Use `ringLines`, `lineItems` and `estimate` in `src/catalog.ts` for totals. Zero means included. A `null` amount requires a quote, contributes nothing to the known subtotal and makes the total `null`. Preserve unresolved entries and unusual printed amounts until supported by a source.
+- Stone tiles use `src/stonePrices.ts` to show the net change to the ring. A stone with an unknown price must never read as free or unchanged.
 - Verify the base price after changing a stone. The default costs $3,490. Light amethyst requires an open back, so its $40 addition applies to $3,110 and yields $3,150. Check quantities, pair pricing and included centers for duplicate charges.
 - For price corrections, record the evidence in the price register and update the relevant independent fixtures in `tests/*.test.mjs`. Keep expected values independent of the implementation tables.
 
@@ -30,7 +31,9 @@ This is an independent West Point Class of 2028 design preview and catalog estim
 
 - Preserve existing `#v1` migration and the ordered `#v2` format in `serialize` and `parseDesign`. Validate incoming fragments, keep IDs stable and recompute prices from local tables. Test malformed links and round trips including gifts and additional rings.
 - Keep design names, fit notes, inscriptions, accessory engraving, artwork and photos out of public URLs. Ring-top initials require explicit opt-in. Preserve treatment flags and redacted letter counts where they affect pricing. Both copy and native share should use the same filtered link.
-- `src/storage.ts` stores designs in IndexedDB (`usma28-studio`, store `designs`). Pair changes to `privateFields` with `restoreDesign` and check `differentPrivateFields` in `main.tsx`. Verify private data survives local reopening and stays absent in a second browser profile.
+- `src/storage.ts` stores designs in IndexedDB (`usma28-studio`, store `designs`). Pair changes to `privateFields` with `restoreDesign` and check `differentPrivateFields` in `src/history.ts`. Verify private data survives local reopening and stays absent in a second browser profile.
+- `src/drafts.ts` keeps unfinished work in a separate database (`usma28-draft`). Do not raise the version of `usma28-studio` for drafts, because an earlier release could no longer open it after a rollback. A link to another design must leave unfinished work recoverable.
+- `useBackLayers.ts` adds one history entry per open panel. Older entries can hold an older design, so rewrite their URL on `popstate` and keep the equality check at the start of the `hashchange` listener in `main.tsx`. Without both, Back reloads the public version and loses private text. Preserve `history.state` when replacing the URL.
 - Keep upload validation and processing local in `src/artwork.ts`. Retain only the processed stencil or cropped frame insert. Use synthetic inputs in tests. Avoid committing personal uploads, original catalog photos or private exports.
 
 ## Rendering and assets
@@ -48,7 +51,7 @@ Regenerate only affected assets and commit the resulting derivatives. Install Pl
 | Cluster, panel or accessory previews | Run the relevant `node scripts/cluster-swatches.mjs`, `node scripts/panel-swatches.mjs` or `node scripts/gift-swatches.mjs`. |
 | Academy contours | Run `node scripts/academy-die.mjs` to generate the Academy PNG, then follow the elevation step below. |
 | Either elevation PNG master | Run `node scripts/mobile-assets.mjs` with `cwebp` installed. It checks lossless WebP pixel parity. Refresh affected gift swatches and the poster. |
-| Default ring, framing or lighting | `node scripts/poster.mjs` renders the starting image. |
+| Default ring, framing or lighting | `node scripts/poster.mjs` renders the starting image and the link preview. |
 
 ## Verify and release
 

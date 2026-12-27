@@ -13,13 +13,14 @@ npm run dev
 Open [the local studio](http://127.0.0.1:5175/) in a browser with WebGL 2. The development server binds to loopback. Stop it with Control-C.
 
 - Drag, pinch, scroll or use the arrow and plus/minus keys with the canvas focused. Choose **Top** for the bezel or **Class** for the Class of 2028 relief. Escape exits full screen. The camera icon exports a transparent 1600 × 1600 PNG.
-- Choose ring family and size under the title. **Browse stones** searches by name, month or family. Select a stone to preview it, then **Done** to compare cuts or shades. Use the undo and redo arrows to revisit recent changes.
+- Choose ring family and size under the title. **Browse stones** searches by name, month or family. Each tile shows how that stone changes the price of the ring, including a change of back. Select a stone to preview it, then **Done** to compare cuts or shades. Use the undo and redo arrows to revisit recent changes. Continuous typing in one field counts as one change. The browser's Back button and Escape close the panel in front.
 - **Special setting** offers Crown, Royal and eligible gold inlays. **Base dividers** replaces the two stars. **Construction** adjusts the back and palmside. The **Cluster** and **Metal top** tabs each replace the single center and its charges.
 - **Inside engraving** offers Block, Script and Facsimile. Type up to 17 characters per line including spaces. The gold Miniature takes 12 characters total. Use **Inspect engraving** to see the inner palm. The optional finger size note under **Construction** is private and has no effect on the geometry.
 - For a family crest or artwork, choose **Metal top → Domed gold → Engraving → Family crest or custom design**. For handwriting, choose **Inside engraving → Facsimile**. Use a high-contrast PNG, JPEG or WebP of up to 10 MB. The browser crops the mark and builds a grayscale stencil that follows the curved metal. Confirm artwork requirements with Herff Jones.
 - **Accessories** opens 11 gifts plus independent Battle and Miniature rings. Rotate each item, change the lighting, inspect the back, preview a 5 × 7 photo in the frame or open the keepsake box. The live estimate includes the item being previewed. **Add to estimate** or **Update item** keeps it with the main ring. Returning to the list without adding or updating discards that draft. Reopen an item in the list to edit its quantity, material and other options.
 - Select the running price to inspect or print the line items with catalog page numbers. A **Known subtotal** excludes unresolved charges and flags the rows needing confirmation. Estimates exclude tax and shipping. The catalog warns that gold prices can change.
-- **Save design** stores a name, configuration, estimate and thumbnail in IndexedDB on this device. Saved designs belong to the browser profile and site origin. Clearing site data removes them. Reopening a saved design recalculates prices. Save a design before reloading to keep inscriptions, sizing notes, artwork and frame images. The original files, metadata and filenames are discarded. The stencil and cropped photo stay in the browser.
+- **Save design** stores a name, configuration, estimate and thumbnail in IndexedDB on this device. Saved designs belong to the browser profile and site origin. Clearing site data removes them. Reopening a saved design recalculates prices. The original files, metadata and filenames are discarded. The stencil and cropped photo stay in the browser.
+- Unfinished work is kept automatically in this browser, including inscriptions, sizing notes, artwork and frame images. It returns after a refresh. Opening a link to another design sets it aside, and **Reopen your last design** brings it back. **Reset** deletes the current draft. An accessory or extra ring is kept once added to the estimate.
 - **Share** encodes the design in the URL fragment. Names, fit notes, interior inscriptions, accessory engraving and uploads never enter the link. The link retains the selected engraving treatments and any unresolved charges. Ring top initials are omitted unless explicitly included. Domed lettering preserves a letter count so the estimate survives redaction. Downloaded PNGs can show personal details. A localhost link works on the host computer while the server is running. For remote sharing use the published site with the same fragment.
 
 ### Using the studio on a phone
@@ -63,6 +64,9 @@ See the original [project plan](docs/West-Point-2028-Plan.md) and the [catalog p
 | src/stones.ts, src/extras.ts, src/clusterPrices.ts, src/panels.ts | Catalog options and price tables |
 | src/personalization.ts, artwork.ts, gifts.ts | Inscription limits, local raster processing, gift choices and rates |
 | src/storage.ts | Local library and recovery of private fields |
+| src/drafts.ts, src/history.ts | Automatic private drafts, undo and redo |
+| src/stonePrices.ts | Net price change when switching stones |
+| src/useBackLayers.ts | Browser Back for open panels |
 | src/PersonalizationControls.tsx, GiftControls.tsx | Inscription, upload and accessory editors |
 | src/main.tsx, src/StonePicker.tsx, src/TopControls.tsx, src/SettingControls.tsx | Configuration dashboard and sharing |
 | src/model/body.ts, fit.ts, relief.ts, bezel.ts | Shank and seat, variant sizing, shoulder dies and raised lettering |
@@ -103,7 +107,7 @@ node scripts/panel-swatches.mjs
 node scripts/gift-swatches.mjs
 ```
 
-Run `node scripts/academy-die.mjs` with the development server running to rebuild the Academy elevation after changing its contours. Follow with `node scripts/mobile-assets.mjs` to make the shipped lossless WebP height maps from both PNG masters. The script requires `cwebp` and checks the decoded maps pixel for pixel. Regenerate the gift swatches afterwards. Run `node scripts/poster.mjs` to refresh the starting image after changing the default design, framing or lighting. These generated files are committed, so normal builds need none of these regeneration steps.
+Run `node scripts/academy-die.mjs` with the development server running to rebuild the Academy elevation after changing its contours. Follow with `node scripts/mobile-assets.mjs` to make the shipped lossless WebP height maps from both PNG masters. The script requires `cwebp` and checks the decoded maps pixel for pixel. Regenerate the gift swatches afterwards. Run `node scripts/poster.mjs` to refresh the starting image after changing the default design, framing or lighting. It also renders `public/preview.jpg`, the image messaging apps show for every shared link. Add `preview` to render only that image. These generated files are committed, so normal builds need none of these regeneration steps.
 
 ## GitHub Pages
 
