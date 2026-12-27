@@ -24,8 +24,6 @@ import {
   Rotate3D,
   Share2,
   Sun,
-  Trash2,
-  X,
 } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import '@fontsource/cormorant-garamond/latin-600.css'
@@ -69,51 +67,13 @@ import {
   type RingEditor,
 } from './GiftControls'
 import { giftNames } from './gifts'
+import { Dialog, IconButton } from './Dialog'
+import { LibraryDialog } from './LibraryDialog'
+import './decisions.css'
 import './mobile.css'
 const giftViews = ['Overview', 'Front', 'Right', 'Left', 'Back', 'Detail']
 
 type Panel = 'price' | 'save' | 'library' | 'share'
-function IconButton({
-  label,
-  children,
-  click,
-}: {
-  label: string
-  children: ReactNode
-  click: () => void
-}) {
-  return (
-    <button title={label} aria-label={label} className="icon-btn" onClick={click}>
-      {children}
-    </button>
-  )
-}
-function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    ref.current?.showModal()
-  }, [])
-  return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close()
-      }}
-    >
-      <section>
-        <div className="between">
-          <h2>{title}</h2>
-          <IconButton label="Close" click={close}>
-            <X />
-          </IconButton>
-        </div>
-        {children}
-      </section>
-    </dialog>
-  )
-}
 function hasInitials(d: Design) {
   return !!(d.inlay?.initials || d.panel?.initials?.replaceAll('_', ''))
 }
@@ -175,6 +135,7 @@ function App() {
   const [saved, setSaved] = useState<Saved[]>([])
   const savedDesigns = useRef(saved)
   savedDesigns.current = saved
+  const linked = saved.find((s) => s.id === current.savedId)
   // Saved designs are already safe in the library.
   const unfinished = previous.filter((p) => !saved.some((s) => sameDesign(s.design, p.design)))
   const [status, setStatus] = useState('')
@@ -445,23 +406,41 @@ function App() {
     setShot('Perspective')
     retry((v) => v + 1)
   }
-  async function save() {
+  async function save(update?: Saved) {
     if (!name.trim()) return
+    const id = update?.id ?? String(Date.now())
     try {
       const add = {
-        id: String(Date.now()),
+        id,
         name: name.trim(),
         design: d,
         total: price(d),
         image: ready && !lost && !loading ? (api.current?.overview() ?? '') : '',
       }
       setSaved(await library({ add }))
+      // Earlier and later steps of this ring belong to the same saved copy.
+      const own = (s: Snapshot) => (s.work === current.work ? { ...s, savedId: id } : s)
+      edits.current = {
+        ...edits.current,
+        past: edits.current.past.map(own),
+        future: edits.current.future.map(own),
+      }
+      const next = own(latest.current)
+      show(next)
+      if (next.savedId === id) {
+        working.current = true
+        saveDraft(next).catch(() => {})
+      }
       close()
-      message('Design saved in this browser.')
+      message(update ? 'Saved design updated.' : 'Design saved in this browser.')
     } catch {
       setUnavailable(true)
     }
   }
+  const manage = (action: Parameters<typeof library>[0]) =>
+    library(action)
+      .then(setSaved)
+      .catch(() => setUnavailable(true))
   function download() {
     const image = api.current?.snapshot()
     if (image) {
@@ -928,7 +907,7 @@ function App() {
               <button
                 className="primary"
                 onClick={() => {
-                  setName(capital(d.size) + ' ' + metalLabel(d) + ' · ' + stoneLabel(d))
+                  setName(linked?.name ?? capital(d.size) + ' ' + metalLabel(d) + ' · ' + stoneLabel(d))
                   setPanel('save')
                 }}
               >
@@ -1003,7 +982,7 @@ function App() {
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                save()
+                save(linked)
               }}
             >
               <label className="field">
@@ -1023,61 +1002,38 @@ function App() {
               </p>
               <button className="primary" disabled={!name.trim()}>
                 <Bookmark />
-                Save design
+                {linked ? 'Update “' + linked.name + '”' : 'Save design'}
               </button>
+              {linked && (
+                <button type="button" className="outline" disabled={!name.trim()} onClick={() => save()}>
+                  Save as new
+                </button>
+              )}
             </form>
           )}
         </Dialog>
       )}
       {panel === 'library' && (
-        <Dialog title="My designs" close={close}>
-          <p>
-            {unavailable
-              ? 'Storage unavailable. Use Share to keep a link.'
-              : saved.length
-                ? 'Saved in this browser. Choose a ring to reopen it.'
-                : 'Save a ring to see it here on this device.'}
-          </p>
-          {saved.map((s) => (
-            <div key={s.id} className="item between">
-              <button
-                className="open"
-                onClick={() => {
-                  shop(false)
-                  open(s.design, s.id)
-                  go('Perspective')
-                  close()
-                }}
-              >
-                {s.image && <img src={s.image} alt="" />}
-                <div>
-                  {s.name}
-                  <small>
-                    {estimate(s.design).quote ? 'Quote required' : money(estimate(s.design).subtotal)} ·{' '}
-                    {finishLabels[s.design.finish]}
-                    {s.design.gifts?.length || s.design.rings?.length ? ' · Accessories included' : ''}
-                  </small>
-                </div>
-                <ChevronRight />
-              </button>
-              <IconButton
-                label={'Delete ' + s.name}
-                click={async () => {
-                  if (!confirm('Delete “' + s.name + '”?')) return
-                  listPrevious(forgetDraft(s.design))
-                  setSaved(
-                    await library({ remove: s.id }).catch(() => {
-                      setUnavailable(true)
-                      return saved
-                    }),
-                  )
-                }}
-              >
-                <Trash2 />
-              </IconButton>
-            </div>
-          ))}
-        </Dialog>
+        <LibraryDialog
+          saved={saved}
+          unavailable={unavailable}
+          open={(s) => {
+            shop(false)
+            open(s.design, s.id)
+            go('Perspective')
+            close()
+          }}
+          rename={({ id }, name) => manage({ rename: { id, name } })}
+          duplicate={(s) =>
+            manage({ add: { ...s, id: String(Date.now()), name: s.name.slice(0, 75) + ' copy' } })
+          }
+          remove={(s) => {
+            if (!confirm('Delete “' + s.name + '”?')) return
+            listPrevious(forgetDraft(s.design))
+            manage({ remove: s.id })
+          }}
+          close={close}
+        />
       )}
       {panel === 'share' && (
         <Dialog title="Share design" close={close}>

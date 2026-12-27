@@ -68,7 +68,8 @@ function database() {
   })
 }
 
-export async function library(action?: { add: Saved } | { remove: string }): Promise<Saved[]> {
+type Action = { add: Saved } | { remove: string } | { rename: { id: string; name: string } }
+export async function library(action?: Action): Promise<Saved[]> {
   const db = await database()
   return new Promise((resolve, reject) => {
     const txn = db.transaction('designs', action ? 'readwrite' : 'readonly')
@@ -83,7 +84,19 @@ export async function library(action?: { add: Saved } | { remove: string }): Pro
       })
     }
     if (action && 'remove' in action) store.delete(action.remove)
-    const rows = store.getAll()
+    let rows: IDBRequest<any[]>
+    const list = () => {
+      rows = store.getAll()
+    }
+    if (action && 'rename' in action) {
+      // Change only the name so private fields stay exactly as stored.
+      const { id, name } = action.rename
+      const row = store.get(id)
+      row.onsuccess = () => {
+        if (row.result) store.put({ ...row.result, name })
+        list()
+      }
+    } else list()
     txn.oncomplete = () => {
       db.close()
       resolve(

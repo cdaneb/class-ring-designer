@@ -1,0 +1,39 @@
+/* Saved designs, catalog guide, order summary and comparison. */
+.saved .open {
+  width: 100%;
+  min-height: 44px;
+}
+.saved .open strong {
+  font-weight: 600;
+}
+.saved-actions,
+.rename {
+  display: flex;
+  align-items: center;
+  gap: 4px 18px;
+}
+.saved-actions button,
+.rename button {
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #77613d;
+}
+.rename {
+  gap: 12px;
+}
+.rename input {
+  flex: 1;
+  min-width: 0;
+  margin: 8px 0;
+}
+/* Saved names can be long. */
+form .primary {
+  height: auto;
+  min-height: 52px;
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
+form .outline {
+  margin-top: 10px;
+}

@@ -63,7 +63,9 @@ try {
   const save = async (name) => {
     await hit('Save design')
     await dialog.getByRole('textbox').fill(name)
-    await btn(dialog, 'Save design').click()
+    // A ring opened from My designs offers Update first.
+    const copy = btn(dialog, 'Save as new')
+    await ((await copy.count()) ? copy : btn(dialog, 'Save design')).click()
     await dialog.waitFor({ state: 'hidden' })
   }
   const open = async (name) => {

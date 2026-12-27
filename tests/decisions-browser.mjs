@@ -44,6 +44,18 @@ async function checkPrivate(p) {
   assert.equal(await line(p).inputValue(), 'TEST LINE')
   assert.ok(!/TEST|9%20left|9 left/.test(p.url()), 'Private text must stay out of the URL')
 }
+const dialog = (p) => p.getByRole('dialog')
+async function save(p, name, action = 'Save design') {
+  await button(p, 'Save design').click()
+  if (name) await dialog(p).getByRole('textbox').fill(name)
+  await button(dialog(p), action).click()
+  await dialog(p).waitFor({ state: 'detached' })
+}
+async function rows(p, names) {
+  await button(p, 'My designs').click()
+  await p.waitForFunction((n) => document.querySelectorAll('.saved').length === n, names.length)
+  assert.deepEqual(await p.locator('.saved .open strong').allInnerTexts(), names)
+}
 const stored = (p) => p.waitForTimeout(600)
 
 const checks = {
@@ -221,6 +233,92 @@ const checks = {
     await p.goto(url)
     await stored(p)
     await price(p, '$3,490')
+  },
+  async 'update replaces one saved design'(p) {
+    await p.goto(url)
+    await save(p, 'First')
+    await button(p, '18K').click()
+    await save(p, '', 'Update “First”')
+    await rows(p, ['First'])
+    assert.match(await p.locator('.saved').innerText(), /\$4,495/)
+  },
+  async 'save as new keeps the saved original'(p) {
+    await p.goto(url)
+    await save(p, 'First')
+    await button(p, '18K').click()
+    await save(p, 'Second', 'Save as new')
+    await rows(p, ['Second', 'First'])
+    await button(p, /^First/).click()
+    await price(p, '$3,490')
+    // Undo returns to the other ring, so updating must target that one.
+    await button(p, 'Undo design change').click()
+    await price(p, '$4,495')
+    await button(p, 'Save design').click()
+    await button(dialog(p), 'Update “Second”').waitFor()
+  },
+  async 'rename and duplicate saved designs keep private text'(p) {
+    await p.goto(url)
+    await writePrivate(p)
+    await save(p, 'First')
+    await button(p, 'My designs').click()
+    await button(p, 'Rename First').click()
+    await dialog(p).getByRole('textbox').fill('Final')
+    await p.keyboard.press('Enter')
+    await button(p, 'Duplicate Final').click()
+    await button(p, 'Rename Final copy').waitFor()
+    await button(p, 'Close').click()
+    await rows(p, ['Final copy', 'Final'])
+    await button(p, 'Close').click()
+    await button(p, 'Reset').click()
+    await button(p, 'My designs').click()
+    await button(p, /^Final copy/).click()
+    await checkPrivate(p)
+    await button(p, 'My designs').click()
+    p.once('dialog', (d) => d.accept())
+    await button(p, 'Delete Final copy').click()
+    await button(p, 'Delete Final copy').waitFor({ state: 'detached' })
+    await button(p, 'Close').click()
+    await button(p, 'Save design').click()
+    assert.equal(await button(dialog(p), /^Update/).count(), 0)
+  },
+  async 'canceling a rename keeps the saved name'(p) {
+    await p.goto(url)
+    await save(p, 'First')
+    await button(p, 'My designs').click()
+    await button(p, 'Rename First').click()
+    await dialog(p).getByRole('textbox').fill('Oops')
+    await button(p, 'Cancel').click()
+    await button(p, 'Rename First').waitFor()
+  },
+  async 'undo cannot overwrite the wrong saved design'(p) {
+    await p.goto(url)
+    await button(p, '18K').click()
+    await save(p, 'First')
+    // An earlier step of the same ring still belongs to its saved copy.
+    await button(p, 'Undo design change').click()
+    await price(p, '$3,490')
+    await button(p, 'Save design').click()
+    await button(dialog(p), 'Update “First”').waitFor()
+    await button(p, 'Close').click()
+    await button(p, 'Reset').click()
+    await button(p, '10K').click()
+    await button(p, 'My designs').click()
+    await button(p, /^First/).click()
+    await price(p, '$4,495')
+    await button(p, 'Undo design change').click()
+    await price(p, '$2,195')
+    await button(p, 'Save design').click()
+    await button(dialog(p), 'Save design').waitFor()
+    assert.equal(await button(dialog(p), /^Update/).count(), 0)
+  },
+  async 'refresh remembers which saved design is open'(p) {
+    await p.goto(url + link18)
+    await save(p, 'First')
+    await stored(p)
+    await p.reload()
+    await price(p, '$4,495')
+    await button(p, 'Save design').click()
+    await button(dialog(p), 'Update “First”').waitFor()
   },
   async 'Back closes one layer at a time'(p) {
     await p.goto(url)
