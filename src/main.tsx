@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMobileViewport } from './useMobileViewport'
 import { useBackLayers } from './useBackLayers'
 import poster from './starting-ring.webp'
@@ -10,7 +10,6 @@ import {
   Camera,
   Check,
   ChevronDown,
-  ChevronRight,
   ChevronUp,
   Copy,
   Maximize,
@@ -29,12 +28,10 @@ import '@fontsource-variable/manrope'
 import '@fontsource/cormorant-garamond/latin-600.css'
 import './style.css'
 import {
-  choices,
   initial,
   estimate,
   styleName,
   startRing,
-  measurements,
   metalLabel,
   money,
   normalize,
@@ -42,7 +39,6 @@ import {
   price,
   serialize,
   stoneLabel,
-  finishLabels,
   capital,
   type Design,
 } from './catalog'
@@ -52,15 +48,12 @@ import { emptyHistory, record, sameDesign, step, type Snapshot } from './history
 import type { createViewer } from './model/viewer'
 import { views, lighting, type Shot, type Light } from './viewOptions'
 import { getStone } from './stones'
-import { SettingControls } from './SettingControls'
-import { InsideControls } from './PersonalizationControls'
+import { OptionsPanel } from './OptionsPanel'
 import { miniLimit } from './personalization'
-import { TopControls } from './TopControls'
 import { StonePicker } from './StonePicker'
 import {
   GiftEditor,
   GiftsList,
-  Quantity,
   previewRing,
   previewDesign,
   type Editor,
@@ -266,10 +259,6 @@ function App() {
     else apply(next)
     if (patch.artwork) go('Top')
   }
-  function delta(patch: Partial<Design>) {
-    const n = estimate({ ...d, ...patch }).subtotal - estimate(d).subtotal
-    return n === 0 ? '' : (n > 0 ? '+' : '−') + money(Math.abs(n))
-  }
   function reset() {
     if (extra) {
       editRing({ ...startRing(d.family), index: extra.index })
@@ -462,41 +451,6 @@ function App() {
       a.click()
     }
   }
-  function switcher<K extends 'metal' | 'karat' | 'back' | 'palm'>(
-    key: K,
-    label: string,
-    render: (v: Design[K]) => ReactNode,
-    disabled?: (v: Design[K]) => boolean,
-  ) {
-    return (
-      <fieldset className={'field ' + key}>
-        <legend>{label}</legend>
-        <div className="options">
-          {(choices[key] as unknown as readonly Design[K][]).map((v) => {
-            const patch = { [key]: v }
-            return (
-              <button
-                key={v}
-                disabled={disabled?.(v)}
-                aria-pressed={v === d[key]}
-                onClick={() => change(patch)}
-              >
-                {render(v)}
-                {key === 'metal' &&
-                  (v === d[key] ? (
-                    <span className="tick">
-                      <Check size={10} strokeWidth={3} />
-                    </span>
-                  ) : (
-                    <small>{delta(patch)}</small>
-                  ))}
-              </button>
-            )
-          })}
-        </div>
-      </fieldset>
-    )
-  }
 
   return (
     <>
@@ -679,10 +633,19 @@ function App() {
                 removeRing={(i) => change({ rings: master.rings?.filter((_, j) => j !== i) })}
               />
             ))}
-          <div
+          <OptionsPanel
             key={extra ? 'extra' : 'primary'}
-            className={'config' + (extra ? ' extra-ring' : '')}
+            d={d}
+            change={change}
+            extra={extra}
+            setExtra={setExtra}
             hidden={picking || (shopping && !extra)}
+            browse={() => setPicking(true)}
+            inspect={() => go('Inside', true)}
+            reset={reset}
+            itemCount={itemCount}
+            openShop={() => shop(true)}
+            openPanel={setPanel}
           >
             {extra && (
               <button className="back" onClick={() => editRing()}>
@@ -709,178 +672,7 @@ function App() {
                 <button onClick={() => listPrevious(forgetDraft(unfinished[0].design))}>Dismiss</button>
               </div>
             )}
-            <div className="between heading">
-              <h1>{styleName(d)}</h1>
-              <button className="reset" onClick={reset}>
-                <RotateCcw size={14} />
-                Reset
-              </button>
-            </div>
-            <div className="meta">
-              {extra ? (
-                <span>{d.family === 'gold' ? 'Gold' : 'Ultrium'}</span>
-              ) : (
-                <label className="style-select">
-                  {d.family === 'gold' ? 'Gold' : 'Ultrium'}
-                  <ChevronDown size={14} />
-                  <select
-                    aria-label="Ring family"
-                    value={d.family}
-                    onChange={(e) =>
-                      change(
-                        e.target.value === 'battle'
-                          ? { family: 'battle' }
-                          : { family: 'gold', metal: 'yellow' },
-                      )
-                    }
-                  >
-                    <option value="gold">Gold · Class ring</option>
-                    <option value="battle">Ultrium · Battle ring</option>
-                  </select>
-                </label>
-              )}
-              <i />
-              {extra && d.family === 'gold' ? (
-                <span>Miniature</span>
-              ) : (
-                <label className="style-select">
-                  {capital(d.size)}
-                  <ChevronDown size={14} />
-                  <select
-                    aria-label="Ring style size"
-                    value={d.size}
-                    onChange={(e) => change({ size: e.target.value as Design['size'] })}
-                  >
-                    {choices.size.map((v) => (
-                      <option key={v} value={v}>
-                        {capital(v)}
-                        {v === 'miniature' && d.family === 'gold' ? ' accessory' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <i />
-              {measurements[d.size]} mm
-            </div>
-            <p className="independent">
-              <span>Independent preview and price estimate. Order through Herff Jones.</span>{' '}
-              <button onClick={() => setPanel('guide')}>Catalog guide</button>
-              <button onClick={() => setPanel('summary')}>Order summary</button>
-            </p>
-            {extra && (
-              <div className="gift-editor accents">
-                <Quantity
-                  value={extra.quantity}
-                  update={(value) =>
-                    setExtra({
-                      ...extra,
-                      quantity: Number.isSafeInteger(value) && value > 0 && value <= 9999 ? value : 1,
-                    })
-                  }
-                />
-                <div className="item between">
-                  <span>{estimate(d).quote ? 'Known subtotal per ring' : 'Price per ring'}</span>
-                  <b>
-                    {money(estimate(d).subtotal)}
-                    {estimate(d).quote ? ' + quote' : ''}
-                  </b>
-                </div>
-              </div>
-            )}
-            <TopControls d={d} change={change} browse={() => setPicking(true)} />
-            {d.family === 'gold' && (
-              <>
-                {switcher('metal', 'Metal', (v) => (
-                  <>
-                    <span className={'sample ' + v} />
-                    {capital(v)} gold
-                  </>
-                ))}
-                {switcher('karat', 'Gold purity', (v) => v + 'K')}
-                <label className="field">
-                  Finish
-                  <span className="dropdown">
-                    <span className={'sample finish ' + d.finish} />
-                    {finishLabels[d.finish]}
-                    <ChevronDown />
-                    <select
-                      aria-label="Finish"
-                      value={d.finish}
-                      onChange={(e) => change({ finish: e.target.value as Design['finish'] })}
-                    >
-                      {choices.finish.map((v) => {
-                        const disabled = d.metal === 'white' && (v === 'medium' || v === 'brilliant')
-                        return (
-                          <option key={v} value={v} disabled={disabled}>
-                            {finishLabels[v]}
-                            {disabled
-                              ? ' (yellow gold only)'
-                              : v === 'natural'
-                                ? d.size === 'miniature'
-                                  ? ' (confirm price)'
-                                  : ' (+$45)'
-                                : v === 'brilliant'
-                                  ? ' (+$50)'
-                                  : ''}
-                          </option>
-                        )
-                      })}
-                    </select>
-                  </span>
-                </label>
-                {d.size === 'miniature' && d.finish === 'natural' && (
-                  <p className="divider-note">
-                    Confirm the Natural finish price. The catalog lists $20 for accessories and $45 for
-                    official rings, with no separate Miniature rate.
-                  </p>
-                )}
-              </>
-            )}
-            <SettingControls d={d} change={change} />
-            <details className="construction">
-              <summary>
-                Construction{' '}
-                <span>
-                  {capital(d.back)} back · {d.palm}
-                </span>
-                <ChevronDown />
-              </summary>
-              {switcher(
-                'back',
-                'Back',
-                (v) => capital(v),
-                (v) => (stone.transparent && v === 'closed') || (d.family === 'battle' && v === 'open'),
-              )}
-              {stone.transparent && <p>This stone requires an open back.</p>}
-              {switcher('palm', 'Palmside', (v) => capital(v) + (v === 'sculptured' ? ' +$55' : ''))}
-              <label className="field fit-note">
-                Finger size note · Optional
-                <input
-                  type="text"
-                  aria-label="Finger size note"
-                  autoComplete="off"
-                  maxLength={60}
-                  value={d.fitNote ?? ''}
-                  onChange={(e) => change({ fitNote: e.target.value })}
-                  placeholder="Size and hand"
-                />
-              </label>
-              <p>
-                Saved in this browser only. Confirm your fit with Herff Jones. This note leaves the model
-                and estimate unchanged.
-              </p>
-            </details>
-            <InsideControls d={d} change={change} inspect={() => go('Inside', true)} />
-            {!extra && (
-              <button className="visit-gifts" onClick={() => shop(true)}>
-                <Gift />
-                <strong>Accessories</strong>
-                <span>{itemCount ? itemCount + ' selected' : 'Gifts & keepsakes'}</span>
-                <ChevronRight />
-              </button>
-            )}
-          </div>
+          </OptionsPanel>
           <div className="total between">
             <button
               aria-label="View price breakdown"
