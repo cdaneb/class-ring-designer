@@ -37,16 +37,7 @@ form .primary {
 form .outline {
   margin-top: 10px;
 }
-.independent button {
-  font-size: 12px;
-  font-weight: 650;
-  color: #77613d;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.independent button {
-  margin-right: 14px;
-}
+
 dialog section section {
   padding: 0;
   margin-top: 20px;
@@ -85,12 +76,6 @@ dialog .item small {
   }
 }
 @media screen and (max-width: 900px), screen and (pointer: coarse) {
-  .independent span {
-    display: block;
-  }
-  .independent button {
-    min-height: 44px;
-  }
   dialog li a {
     display: inline-block;
     padding: 12px 0;

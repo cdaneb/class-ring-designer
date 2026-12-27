@@ -59,7 +59,6 @@ button:focus-visible,
 input:focus-visible,
 canvas:focus-visible,
 summary:focus-visible,
-.dropdown:focus-within,
 .light:focus-within {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
@@ -84,11 +83,9 @@ header,
 .brand,
 nav,
 .between,
-.meta,
 .light,
 .hint,
 .thumbs,
-.dropdown,
 summary,
 .price span {
   display: flex;
@@ -145,8 +142,7 @@ nav b {
   border: 1px solid #cbcfc9;
 }
 .outline:hover,
-.options button:not(:disabled):hover,
-.dropdown:hover {
+.options button:not(:disabled):hover {
   border-color: #a58249;
   background: #fcf9f4;
 }
@@ -200,8 +196,7 @@ main {
 .zoom button:hover {
   background: white;
 }
-.light,
-.dropdown {
+.light {
   position: relative;
   gap: 10px;
   cursor: pointer;
@@ -213,8 +208,7 @@ main {
   border-radius: 50px;
   padding: 0 15px;
 }
-.light select,
-.dropdown select {
+.light select {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -359,14 +353,7 @@ h1 {
   color: #646a65;
   gap: 6px;
 }
-.meta {
-  color: #686c68;
-  font-size: 13px;
-  gap: 5px;
-  margin-top: 8px;
-  padding-bottom: clamp(18px, 3vh, 32px);
-  border-bottom: 1px solid #e6e6e1;
-}
+
 .independent {
   margin: 10px 0 0;
   font-size: 12px;
@@ -387,7 +374,6 @@ h1 {
   margin-top: 10px;
 }
 .options button,
-.dropdown,
 input {
   border: 1px solid var(--border);
   padding: 8px;
@@ -505,39 +491,11 @@ input {
   height: 11px;
   stroke-width: 3;
 }
-.dropdown {
-  margin-top: 10px;
-  padding: 10px 14px;
-  min-height: 49px;
-}
-.dropdown svg,
+
 summary svg {
   margin-left: auto;
 }
-.finish {
-  width: 25px;
-  background: repeating-linear-gradient(
-    130deg,
-    #211b11,
-    #312216 4px,
-    #deb462 5px,
-    #ffefbe 7px,
-    #8b6624 8px
-  );
-}
-.finish.medium {
-  filter: brightness(1.4);
-}
-.finish.natural {
-  background: linear-gradient(130deg, #ac8245, #fff2b8, #d9a953);
-}
-.finish.brilliant {
-  background: linear-gradient(130deg, #d59124, #fff9b2, #e29625);
-}
-.config:has(.white[aria-pressed='true']) .finish,
-.config:has(button[aria-pressed='true'] .white) .finish {
-  filter: grayscale(1);
-}
+
 details {
   border-block: 1px solid #e6e6e1;
   margin-top: clamp(17px, 3.6vh, 43px);
@@ -710,14 +668,11 @@ input {
   .config {
     padding-block: 22px;
   }
-  .meta {
-    padding-bottom: 14px;
-  }
+
   .total {
     padding-block: 12px;
   }
-  .options,
-  .dropdown {
+  .options {
     margin-top: 6px;
   }
 }
@@ -836,16 +791,11 @@ input {
   .heading h1 {
     font-size: 30px;
   }
-  .meta {
-    margin-top: 4px;
-    font-size: 12px;
-    padding-bottom: 13px;
-  }
+
   .field {
     margin-top: 17px;
   }
-  .options,
-  .dropdown {
+  .options {
     margin-top: 7px;
   }
   .total {

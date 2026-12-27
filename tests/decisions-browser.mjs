@@ -302,6 +302,45 @@ const checks = {
       }
     }
   },
+  async 'finishes are pictured and priced'(p) {
+    await p.goto(url)
+    const tiles = p.getByRole('group', { name: 'Finish' }).getByRole('button')
+    const names = ['Dark Antique', 'Medium Antique', 'Natural', 'Brilliant']
+    const text = async () => (await tiles.allInnerTexts()).map((t) => t.trim().split(/\n+/))
+    const rows = (...notes) => names.map((name, i) => [name, notes[i]])
+    assert.deepEqual(await text(), rows('Included', 'Included', '+$45', '+$50'))
+    const pictures = await tiles.locator('.finish-picture').evaluateAll((all) =>
+      all.map((e) => {
+        const s = getComputedStyle(e)
+        return s.backgroundImage + s.backgroundPosition
+      }),
+    )
+    assert.equal(new Set(pictures).size, 4)
+    // The chosen tile has its own mark, so color is not the only sign.
+    const marked = () => tiles.evaluateAll((all) => all.map((e) => !!e.querySelector('.tick')))
+    assert.deepEqual(await marked(), [true, false, false, false])
+    await tiles.nth(3).focus()
+    await p.keyboard.press('Enter')
+    assert.equal(await tiles.nth(3).getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(await marked(), [false, false, false, true])
+    await price(p, '$3,540')
+    // Notes state each finish's own price, whichever one is chosen.
+    assert.deepEqual(await text(), rows('Included', 'Included', '+$45', '+$50'))
+    await choose(p, 'Ring', /^White gold/)
+    await price(p, '$3,550')
+    assert.deepEqual(await text(), rows('Included', 'Yellow gold only', '+$45', 'Yellow gold only'))
+    assert.ok((await tiles.nth(1).isDisabled()) && (await tiles.nth(3).isDisabled()))
+  },
+  async 'Miniature Natural never shows a price'(p) {
+    await p.goto(url)
+    await choose(p, 'Ring', /^Miniature/)
+    const natural = p.getByRole('group', { name: 'Finish' }).getByRole('button', { name: /^Natural/ })
+    assert.match(await natural.innerText(), /Quote required/)
+    assert.doesNotMatch(await natural.innerText(), /\$/)
+    await natural.click()
+    assert.match(await natural.innerText(), /Quote required/)
+    await p.locator('.price .notice').waitFor()
+  },
   async 'family and size are visible choices'(p) {
     await p.goto(url)
     const family = p.getByRole('group', { name: 'Ring family' })

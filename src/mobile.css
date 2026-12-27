@@ -182,13 +182,7 @@ summary,
   .done {
     min-width: 46px;
   }
-  .style-select {
-    min-height: 40px;
-  }
-  .config .meta {
-    margin-top: 0;
-    padding-bottom: 6px;
-  }
+
   .supply summary {
     min-height: 44px;
   }
@@ -217,9 +211,7 @@ summary,
   dialog input,
   .picker-tools select,
   .accents select,
-  .meta select,
   .light select,
-  .dropdown select,
   .gift-editor .counter input {
     font-size: 16px;
   }
@@ -496,9 +488,7 @@ summary,
   .zoom .icon-btn {
     background: transparent;
   }
-  .config .meta {
-    gap: 3px;
-  }
+
   .reset {
     justify-content: end;
   }
@@ -580,12 +570,7 @@ summary,
     padding-inline: 11px;
     font-size: 13px;
   }
-  .meta .style-select {
-    gap: 3px;
-  }
-  .config .meta i {
-    margin: 0 2px;
-  }
+
   .chosen b {
     font-size: 12px;
   }
@@ -610,9 +595,7 @@ summary,
   .config {
     padding-top: 7px;
   }
-  .config .meta {
-    padding-bottom: 2px;
-  }
+
   .options.top-type {
     margin-top: 9px;
   }
@@ -780,15 +763,7 @@ summary,
   .config {
     padding-block: 8px 22px;
   }
-  .config .meta {
-    gap: 3px;
-  }
-  .config .meta i {
-    margin: 0 2px;
-  }
-  .meta .style-select {
-    gap: 3px;
-  }
+
   .options button {
     white-space: normal;
     min-width: 0;
@@ -910,9 +885,6 @@ summary,
   }
   .total {
     padding-block: 5px max(5px, var(--bottom));
-  }
-  .config .meta .style-select {
-    min-height: 36px;
   }
 }
 /* Keep a full result, price and exit control on short browser viewports. */

@@ -50,6 +50,37 @@ aside .config {
   margin: 0;
   font-weight: 500;
 }
+.config .finishes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.config .finishes button {
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding: 0 0 7px;
+  overflow: hidden;
+}
+.config .finishes small {
+  display: block;
+  margin: 0;
+  font-weight: 500;
+}
+.finish-picture {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 300 / 105;
+  margin-bottom: 5px;
+  background-size: 200% 300%;
+}
+.finish-picture .tick {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #fff;
+}
 .review-group {
   padding: 12px 0;
   border-bottom: 1px solid #e6e6e1;
@@ -124,6 +155,16 @@ aside .config {
   }
   .steps button {
     min-height: 44px;
+  }
+  aside .config {
+    padding-bottom: 16px;
+  }
+  .step .field {
+    margin-top: 13px;
+  }
+  .step .metal button {
+    min-height: 50px;
+    padding-block: 6px;
   }
   .step > .field:first-child,
   .step > .options:first-child {

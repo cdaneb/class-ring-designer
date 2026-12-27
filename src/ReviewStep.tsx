@@ -1,4 +1,4 @@
-import { ChevronRight, Columns2, BookOpen, Gift, Printer } from 'lucide-react'
+import { BookOpen, Columns2, Gift, Printer } from 'lucide-react'
 import type { Design } from './catalog'
 import { describe, questions } from './describe'
 
@@ -69,10 +69,9 @@ export function ReviewStep({ d, edit, itemCount, openShop, openPanel }: Props) {
           <BookOpen />
           Catalog guide
         </button>
-        <button className="outline visit-gifts" onClick={openShop}>
+        <button className="outline" onClick={openShop}>
           <Gift />
-          <span>{itemCount ? 'Accessories · ' + itemCount : 'Add accessories'}</span>
-          <ChevronRight />
+          {itemCount ? 'Accessories · ' + itemCount : 'Add accessories'}
         </button>
       </div>
     </>

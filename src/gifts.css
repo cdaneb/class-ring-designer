@@ -2,20 +2,7 @@ nav .shop[aria-pressed='true'],
 .back {
   color: var(--gold);
 }
-.visit-gifts {
-  display: flex;
-  width: 100%;
-  gap: 10px;
-  font-size: 14px;
-  min-height: 63px;
-  border-bottom: 1px solid var(--border);
-}
-.visit-gifts span {
-  font-size: 12px;
-  font-weight: 500;
-  color: #675f51;
-  margin-left: auto;
-}
+
 .gifts-list .back,
 .gift-editor .back {
   margin-bottom: 14px;

@@ -1,15 +1,7 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { Check, ChevronDown, RotateCcw } from 'lucide-react'
-import {
-  capital,
-  choices,
-  estimate,
-  finishLabels,
-  measurements,
-  money,
-  styleName,
-  type Design,
-} from './catalog'
+import { Check, RotateCcw } from 'lucide-react'
+import { capital, choices, estimate, measurements, money, styleName, type Design } from './catalog'
+import { FinishTiles } from './FinishTiles'
 import { Quantity, type RingEditor } from './GiftControls'
 import { InsideControls } from './PersonalizationControls'
 import { ReviewStep, steps, type Step } from './ReviewStep'
@@ -223,37 +215,7 @@ export function OptionsPanel({
                 </>
               ))}
               {switcher('karat', 'Gold purity', (v) => v + 'K')}
-              <label className="field">
-                Finish
-                <span className="dropdown">
-                  <span className={'sample finish ' + d.finish} />
-                  {finishLabels[d.finish]}
-                  <ChevronDown />
-                  <select
-                    aria-label="Finish"
-                    value={d.finish}
-                    onChange={(e) => change({ finish: e.target.value as Design['finish'] })}
-                  >
-                    {choices.finish.map((v) => {
-                      const disabled = d.metal === 'white' && (v === 'medium' || v === 'brilliant')
-                      return (
-                        <option key={v} value={v} disabled={disabled}>
-                          {finishLabels[v]}
-                          {disabled
-                            ? ' (yellow gold only)'
-                            : v === 'natural'
-                              ? d.size === 'miniature'
-                                ? ' (confirm price)'
-                                : ' (+$45)'
-                              : v === 'brilliant'
-                                ? ' (+$50)'
-                                : ''}
-                        </option>
-                      )
-                    })}
-                  </select>
-                </span>
-              </label>
+              <FinishTiles d={d} change={change} />
               {d.size === 'miniature' && d.finish === 'natural' && (
                 <p className="divider-note">
                   Confirm the Natural finish price. The catalog lists $20 for accessories and $45 for

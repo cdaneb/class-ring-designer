@@ -231,30 +231,7 @@
 .stone-scroll > .browse {
   margin-top: 28px;
 }
-.style-select {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  color: #775625;
-}
-.style-select select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-}
-.style-select:focus-within {
-  outline: 2px solid #966a2a;
-}
-.config .meta {
-  display: flex;
-  flex-wrap: wrap;
-}
-.config .meta i {
-  flex: none;
-}
+
 .total .price .notice {
   color: #86470b;
   font-size: 12px;
@@ -287,9 +264,7 @@
     font-size: 12px;
     padding: 8px 6px;
   }
-  .config .meta {
-    font-size: 12px;
-  }
+
   .current-stone {
     font-size: 13px;
     gap: 7px;
