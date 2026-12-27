@@ -8,6 +8,8 @@ export function useBackLayers(depth: number, closeTop: () => void, currentHash: 
   latest.current = { depth, closeTop, currentHash }
   // Layers recorded in the history entry this page is on.
   const at = useRef(0)
+  // Opening another link starts a new visit. Entries from an earlier visit keep their own design.
+  const visit = useRef(0)
   // Set until the browser finishes a step that this hook requested.
   const moving = useRef(false)
 
@@ -15,42 +17,48 @@ export function useBackLayers(depth: number, closeTop: () => void, currentHash: 
     const { depth, currentHash } = latest.current
     if (moving.current) return
     try {
-      while (at.current < depth) history.pushState({ layers: ++at.current }, '', currentHash())
+      while (at.current < depth) {
+        history.pushState({ layers: at.current + 1, visit: visit.current }, '', currentHash())
+        at.current++
+      }
       if (at.current > depth) {
         moving.current = true
         history.go(depth - at.current)
       }
     } catch {
-      /* Embedded previews may block history. */
-      at.current = depth
+      // Embedded previews may block history. Leave the count at the entries that
+      // were really added, so closing a panel can't step out of the site.
       moving.current = false
     }
   }
   useEffect(sync, [depth])
   useEffect(() => {
-    // A refreshed page starts with every panel closed.
-    const settle = () => {
+    // Mark this entry as having no open panels, such as after a refresh.
+    const settle = (id: number) => {
+      visit.current = id
+      at.current = 0
       try {
-        history.replaceState({ layers: 0 }, '')
+        history.replaceState({ layers: 0, visit: id }, '')
       } catch {
         /* Embedded previews may block history. */
       }
     }
-    settle()
+    settle(history.state?.visit ?? Date.now())
     const pop = (e: PopStateEvent) => {
       const layers = e.state?.layers
       const requested = moving.current
       moving.current = false
-      if (typeof layers !== 'number') {
-        // Another design link was opened. The hashchange listener loads it.
-        at.current = 0
-        settle()
-        return
-      }
+      // A new design link, or one opened before it. The hashchange listener loads it.
+      if (typeof layers !== 'number') return settle(Date.now())
+      if (e.state.visit !== visit.current) return settle(e.state.visit)
       // This entry can hold an older design in its URL. Update it before the
       // hashchange event, which would otherwise reload that public version and
       // drop private text and undo history.
-      history.replaceState(e.state, '', latest.current.currentHash())
+      try {
+        history.replaceState(e.state, '', latest.current.currentHash())
+      } catch {
+        /* Embedded previews may block history. */
+      }
       const before = at.current
       at.current = layers
       if (!requested && layers < before) latest.current.closeTop()

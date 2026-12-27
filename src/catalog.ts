@@ -202,6 +202,7 @@ export function stoneCharge(d: Design): Line {
   if (s.page === 7) return { name, page: 7, amount: d.cut === 'imperial' || d.cut === 'smooth' ? 0 : 62 }
   return { name, page: s.page, amount: s.costs[sizeIndex(d)] }
 }
+export const onyxCutCharge = 'Confirm onyx cut charge'
 export function ringLines(input: Design): Line[] {
   const d = normalize(input)
   const size = sizeIndex(d)
@@ -263,7 +264,7 @@ export function ringLines(input: Design): Line[] {
   // The smooth onyx is explicitly included on p. 5. Page 9 depicts two
   // additional cuts without specifying whether the p. 7 synthetic fee applies.
   if (d.stone === 'onyx' && d.cut !== 'smooth' && d.source === 'catalog')
-    rows.push({ name: 'Confirm onyx cut charge', page: 9, amount: null })
+    rows.push({ name: onyxCutCharge, page: 9, amount: null })
   rows.push({ name: capital(d.palm) + ' palmside', amount: d.palm === 'smooth' ? 0 : 55, page: 5 })
   return rows.concat(extraLines(d), engravingPrice(d))
 }

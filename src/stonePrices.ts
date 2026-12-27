@@ -1,4 +1,4 @@
-import { money, ringLines, type Design } from './catalog.ts'
+import { money, onyxCutCharge, ringLines, stoneCharge, type Design } from './catalog.ts'
 
 export type StoneChange = {
   kind: 'quote' | 'same' | 'change' | 'total'
@@ -18,7 +18,12 @@ export function stoneChange(from: Design, to: Design): StoneChange {
   const had = unknown(before),
     has = unknown(after)
   const back = from.back === to.back ? undefined : to.back
-  if (has.some((name) => !had.includes(name))) return { kind: 'quote', amount: 0, back }
+  // Every unpriced onyx cut shares one line name, so a matching name doesn't mean the
+  // same charge once the stone or cut changes.
+  const own = [stoneCharge(to).name, onyxCutCharge]
+  const switched = from.stone !== to.stone || from.cut !== to.cut
+  if (has.some((name) => !had.includes(name) || (switched && own.includes(name))))
+    return { kind: 'quote', amount: 0, back }
   if (had.some((name) => !has.includes(name)))
     return { kind: 'total', amount: sum(after), back, partial: has.length > 0 }
   const amount = sum(after) - sum(before)

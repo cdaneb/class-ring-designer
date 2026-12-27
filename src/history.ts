@@ -1,6 +1,7 @@
 import { serialize, type Design } from './catalog.ts'
 
-export type Snapshot = { design: Design; savedId?: string }
+// `work` changes whenever a whole design is opened, and stays the same while editing it.
+export type Snapshot = { design: Design; savedId?: string; work?: number }
 export type History = { past: Snapshot[]; future: Snapshot[]; field?: string; at: number }
 export const emptyHistory = (): History => ({ past: [], future: [], at: 0 })
 
@@ -45,8 +46,9 @@ export function textField(a: Design, b: Design): string | undefined {
 }
 
 export function record(h: History, from: Snapshot, to: Snapshot, now: number): History {
-  if (from.savedId === to.savedId && sameDesign(from.design, to.design)) return h
-  const field = from.savedId === to.savedId ? textField(from.design, to.design) : undefined
+  const editing = from.savedId === to.savedId && from.work === to.work
+  if (editing && sameDesign(from.design, to.design)) return h
+  const field = editing ? textField(from.design, to.design) : undefined
   const typing = field && field === h.field && now - h.at < 1500
   return { past: typing ? h.past : [...h.past.slice(-49), from], future: [], field, at: now }
 }

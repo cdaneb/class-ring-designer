@@ -49,8 +49,8 @@ import {
   type Design,
 } from './catalog'
 import { library, type Saved } from './storage'
-import { readDrafts, resolveDrafts, saveDraft, savePrevious, setAside } from './drafts'
-import { emptyHistory, record, step, type Snapshot } from './history'
+import { clearDraft, forgetDraft, loadDrafts, saveDraft, setDraftAside, type Drafts } from './drafts'
+import { emptyHistory, record, sameDesign, step, type Snapshot } from './history'
 import type { createViewer } from './model/viewer'
 import { views, lighting, type Shot, type Light } from './viewOptions'
 import { getStone } from './stones'
@@ -124,9 +124,9 @@ function App() {
   }))
   const master = current.design
   const [previous, setPrevious] = useState<Snapshot[]>([])
-  const aside = useRef(previous)
   // Set once this page holds work that isn't just an opened link.
   const working = useRef(false)
+  const works = useRef(0)
   const latest = useRef(current)
   const [picking, setPicking] = useState(false)
   const [shopping, setShopping] = useState(false)
@@ -173,6 +173,10 @@ function App() {
   const [images, setImages] = useState<string[]>([])
   const [panel, setPanel] = useState<Panel>()
   const [saved, setSaved] = useState<Saved[]>([])
+  const savedDesigns = useRef(saved)
+  savedDesigns.current = saved
+  // Saved designs are already safe in the library.
+  const unfinished = previous.filter((p) => !saved.some((s) => sameDesign(s.design, p.design)))
   const [status, setStatus] = useState('')
   const [unavailable, setUnavailable] = useState(false)
   const [name, setName] = useState('')
@@ -217,28 +221,38 @@ function App() {
     }
   }
   // Drafts are a convenience. Editing continues if the browser blocks storage.
-  function keep(work?: Snapshot) {
-    working.current = !!work
-    saveDraft(work).catch(() => {})
+  const listPrevious = (change: Promise<Drafts>) =>
+    change.then((drafts) => setPrevious(drafts.previous)).catch(() => {})
+  const inLibrary = (design: Design) => savedDesigns.current.some((s) => sameDesign(s.design, design))
+  // Keep unsaved work available when another design takes its place.
+  function leave(work: Snapshot) {
+    if (working.current && !inLibrary(work.design)) listPrevious(setDraftAside(work))
   }
-  function keepPrevious(items: Snapshot[]) {
-    aside.current = items
-    setPrevious(items)
-    savePrevious(items).catch(() => {})
-  }
-  function apply(design: Design, { savedId }: { savedId?: string } = current) {
-    const next = { design, savedId }
-    edits.current = record(edits.current, current, next, Date.now())
+  function commit(next: Snapshot) {
+    const replacing = next.work !== current.work
+    if (replacing) leave(current)
     show(next)
-    keep(next)
+    working.current = true
+    const saving = saveDraft(next)
+    if (replacing) listPrevious(saving)
+    else saving.catch(() => {})
+  }
+  function apply(design: Design) {
+    const next = { ...current, design }
+    edits.current = record(edits.current, current, next, Date.now())
+    commit(next)
+  }
+  function open(design: Design, savedId?: string) {
+    const next = { design, savedId, work: ++works.current }
+    edits.current = record(edits.current, current, next, Date.now())
+    commit(next)
   }
   function travel(redo: boolean) {
     const { history: edited, to } = step(edits.current, current, redo)
     if (!to) return
     edits.current = edited
     if (to.design.cluster || to.design.panel || to.design.family !== d.family) setPicking(false)
-    show(to)
-    keep(to)
+    commit(to)
     setStatus('')
   }
   function change(patch: Partial<Design>) {
@@ -296,8 +310,11 @@ function App() {
       return
     }
     shop(false)
-    apply(initial, {})
-    keep()
+    const next = { design: initial, work: ++works.current }
+    edits.current = record(edits.current, current, next, Date.now())
+    show(next)
+    working.current = false
+    clearDraft().catch(() => {})
     go('Perspective')
     setLight('Studio')
     setStatus('')
@@ -344,15 +361,16 @@ function App() {
     library()
       .then(setSaved)
       .catch(() => setUnavailable(true))
+    let opened = location.hash
     const hash = () => {
       // Stepping through panels keeps the current design in the URL.
       if (location.hash === serialize(latest.current.design)) return
       const value = parseDesign(location.hash)
       if (value) {
-        if (working.current) {
-          keepPrevious(setAside(latest.current, aside.current))
-          keep()
-        }
+        opened = location.hash
+        leave(latest.current)
+        if (working.current) clearDraft().catch(() => {})
+        working.current = false
         edits.current = emptyHistory()
         setPicking(false)
         setEdit(undefined)
@@ -363,28 +381,23 @@ function App() {
         setPanel(undefined)
         setShot('Perspective')
         api.current?.go('Perspective')
-        latest.current = { design: value }
+        latest.current = { design: value, work: ++works.current }
         setCurrent(latest.current)
       } else if (location.hash) message('This design link is invalid.')
     }
-    const opened = location.hash
     hash()
-    readDrafts()
+    const start = opened
+    loadDrafts(start)
       .then((drafts) => {
-        const result = resolveDrafts(opened, drafts.current, drafts.previous)
-        // An edit made while storage was loading wins. Keep the draft available.
-        if (result.open && working.current) {
-          keepPrevious(setAside(result.open, result.previous))
-          return
-        }
-        aside.current = result.previous
-        setPrevious(result.previous)
-        if (result.open) {
+        setPrevious(drafts.previous)
+        if (!drafts.open) return
+        // An edit or link made while storage was loading wins. Keep the draft available.
+        if (working.current || opened !== start) {
+          listPrevious(setDraftAside(drafts.open))
+          if (!working.current) clearDraft().catch(() => {})
+        } else {
           working.current = true
-          show(result.open)
-        } else if (drafts.current) {
-          keepPrevious(result.previous)
-          if (!working.current) keep()
+          show({ ...drafts.open, work: ++works.current })
         }
       })
       .catch(() => {})
@@ -687,24 +700,23 @@ function App() {
                 Accessories
               </button>
             )}
-            {!extra && previous.length > 0 && (
+            {!extra && unfinished.length > 0 && (
               <div className="unfinished">
                 <span>
-                  {previous.length > 1
-                    ? 'You have ' + previous.length + ' unfinished designs.'
+                  {unfinished.length > 1
+                    ? 'You have ' + unfinished.length + ' unfinished designs.'
                     : 'You have an unfinished design.'}
                 </span>
                 <button
                   className="outline"
                   onClick={() => {
-                    apply(previous[0].design, previous[0])
-                    keepPrevious(previous.slice(1))
+                    open(unfinished[0].design, unfinished[0].savedId)
                     go('Perspective')
                   }}
                 >
                   Reopen your last design
                 </button>
-                <button onClick={() => keepPrevious(previous.slice(1))}>Dismiss</button>
+                <button onClick={() => listPrevious(forgetDraft(unfinished[0].design))}>Dismiss</button>
               </div>
             )}
             <div className="between heading">
@@ -1032,7 +1044,7 @@ function App() {
                 className="open"
                 onClick={() => {
                   shop(false)
-                  apply(s.design, {})
+                  open(s.design, s.id)
                   go('Perspective')
                   close()
                 }}
@@ -1051,13 +1063,14 @@ function App() {
               <IconButton
                 label={'Delete ' + s.name}
                 click={async () => {
-                  if (confirm('Delete “' + s.name + '”?'))
-                    setSaved(
-                      await library({ remove: s.id }).catch(() => {
-                        setUnavailable(true)
-                        return saved
-                      }),
-                    )
+                  if (!confirm('Delete “' + s.name + '”?')) return
+                  listPrevious(forgetDraft(s.design))
+                  setSaved(
+                    await library({ remove: s.id }).catch(() => {
+                      setUnavailable(true)
+                      return saved
+                    }),
+                  )
                 }}
               >
                 <Trash2 />

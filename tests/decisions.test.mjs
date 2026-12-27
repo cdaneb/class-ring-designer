@@ -4,7 +4,7 @@ import { initial, normalize, selectStone, serialize } from '../src/catalog.ts'
 import { getStone } from '../src/stones.ts'
 import { emptyEngraving } from '../src/personalization.ts'
 import { stoneChange, stoneChangeLabel } from '../src/stonePrices.ts'
-import { resolveDrafts } from '../src/drafts.ts'
+import { openDrafts, store, release } from '../src/drafts.ts'
 import { emptyHistory, record, step } from '../src/history.ts'
 
 const to = (d, id) => selectStone(d, getStone(id))
@@ -22,6 +22,11 @@ test('Unknown stone prices never look free', () => {
   assert.equal(label(ruby, to(ruby, 'emerald')), 'Quote required')
   assert.equal(label(ruby, to(ruby, 'onyx')), '$3,110 total')
   assert.equal(label(initial, normalize({ ...initial, cut: 'imperial' })), 'Quote required')
+})
+test('Switching between onyx cuts with unknown charges still needs a quote', () => {
+  const imperial = normalize({ ...initial, cut: 'imperial' })
+  assert.equal(label(imperial, normalize({ ...initial, cut: 'diamond' })), 'Quote required')
+  assert.equal(label(imperial, initial), '$3,490 total')
 })
 test('A quote unrelated to the stone does not hide its price', () => {
   const d = normalize({ ...initial, engraving: emptyEngraving('facsimile') })
@@ -83,18 +88,41 @@ test('History ignores repeats, stops at 50 steps and does nothing when empty', (
   assert.equal(h.past.length, 50)
 })
 
+const work = (fitNote, tab) => ({ design: { ...initial, fitNote }, ...(tab && { tab }) })
+const link18 = serialize({ ...initial, karat: 18 })
 test('Links never replace unfinished work and matching links restore it', () => {
-  const mine = { design: { ...initial, fitNote: '9 left' }, savedId: 'a' }
-  const other = { design: { ...initial, karat: 18 } }
-  assert.deepEqual(resolveDrafts('', mine, []), { open: mine, previous: [] })
-  assert.deepEqual(resolveDrafts('#broken', mine, []), { open: mine, previous: [] })
-  assert.deepEqual(resolveDrafts(serialize(initial), mine, [other]), { open: mine, previous: [other] })
-  assert.deepEqual(resolveDrafts(serialize(other.design), mine, [other]), { previous: [mine, other] })
-  assert.deepEqual(resolveDrafts(serialize(other.design), undefined, []), { previous: [] })
-  assert.deepEqual(resolveDrafts(serialize(other.design), mine, [{ ...mine }]), { previous: [mine] })
-  const many = [1, 2, 3, 4, 5].map((n) => ({ design: { ...initial, fitNote: String(n) } }))
-  assert.deepEqual(resolveDrafts(serialize(other.design), mine, many).previous, [
-    mine,
-    ...many.slice(0, 4),
-  ])
+  const mine = work('9 left', 'a')
+  for (const hash of ['', '#broken', serialize(initial)])
+    assert.deepEqual(openDrafts({ current: mine, previous: [work('x')] }, hash, 'a'), {
+      drafts: { current: mine, previous: [work('x')] },
+      open: mine,
+    })
+  assert.deepEqual(openDrafts({ current: mine, previous: [work('x')] }, link18, 'a'), {
+    drafts: { previous: [work('9 left'), work('x')] },
+  })
+  assert.deepEqual(openDrafts({ previous: [] }, link18, 'a'), { drafts: { previous: [] } })
+  // The untouched default ring isn't work.
+  assert.deepEqual(openDrafts({ current: { design: initial, tab: 'a' }, previous: [] }, link18, 'a'), {
+    drafts: { previous: [] },
+  })
+})
+test('A tab reclaims its own draft after another tab has saved', () => {
+  let d = store({ previous: [work('old')] }, work('mine'), 'a')
+  d = store(d, work('theirs'), 'b')
+  assert.deepEqual(d, { current: work('theirs', 'b'), previous: [work('mine', 'a'), work('old')] })
+  // Alternating edits keep one entry per tab and leave older work alone.
+  d = store(store(d, work('mine 2'), 'a'), work('theirs 2'), 'b')
+  assert.deepEqual(d, { current: work('theirs 2', 'b'), previous: [work('mine 2', 'a'), work('old')] })
+  const reload = openDrafts(d, '', 'a')
+  assert.equal(reload.open.design.fitNote, 'mine 2')
+  assert.deepEqual(reload.drafts.previous, [work('theirs 2', 'b'), work('old')])
+  assert.deepEqual(release(d, 'a'), { current: work('theirs 2', 'b'), previous: [work('old')] })
+})
+test('Only the five newest unfinished designs are kept', () => {
+  let d = { previous: [] }
+  for (let i = 0; i < 7; i++) d = openDrafts(store(d, work('n' + i), 'a'), link18, 'a').drafts
+  assert.deepEqual(
+    d.previous.map((i) => i.design.fitNote),
+    ['n6', 'n5', 'n4', 'n3', 'n2'],
+  )
 })

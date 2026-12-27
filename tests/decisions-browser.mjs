@@ -88,7 +88,97 @@ const checks = {
     await reopen.click()
     await price(p, '$3,490')
     await checkPrivate(p)
-    assert.equal(await reopen.count(), 0)
+    // The edited shared ring is now the one set aside.
+    await reopen.click()
+    await price(p, '$2,195')
+  },
+  async 'reopening from an untouched link clears the offer, and undo cannot lose the work'(p) {
+    await p.goto(url)
+    await writePrivate(p)
+    await stored(p)
+    await p.goto('about:blank')
+    await p.goto(url + link18)
+    const reopen = button(p, 'Reopen your last design')
+    await reopen.click()
+    await price(p, '$3,490')
+    await reopen.waitFor({ state: 'detached' })
+    await button(p, 'Undo design change').click()
+    await price(p, '$4,495')
+    await stored(p)
+    await p.reload()
+    await reopen.click()
+    await price(p, '$3,490')
+    await checkPrivate(p)
+  },
+  async 'two tabs never overwrite each other'(p, context) {
+    await p.goto(url)
+    const other = await context.newPage()
+    await other.goto(url + link18)
+    await writePrivate(p)
+    await stored(p)
+    await button(other, '10K').click()
+    await price(other, '$2,195')
+    await stored(other)
+    await p.reload()
+    await checkPrivate(p)
+    await other.reload()
+    await price(other, '$2,195')
+    // Keep alternating. Each tab should still return to its own ring.
+    await button(other, /^White gold/).click()
+    await stored(other)
+    await note(p).fill('9 left')
+    await button(p, '18K').click()
+    await stored(p)
+    await p.reload()
+    await price(p, '$4,495')
+    await checkPrivate(p)
+    await other.reload()
+    await price(other, '$2,255')
+  },
+  async 'reset in one tab keeps the draft from another'(p, context) {
+    await p.goto(url)
+    const other = await context.newPage()
+    await other.goto(url + link18)
+    await button(other, '10K').click()
+    await stored(other)
+    await writePrivate(p)
+    await stored(p)
+    await button(other, 'Reset').click()
+    await stored(other)
+    await p.reload()
+    await checkPrivate(p)
+  },
+  async 'opening a saved design keeps unsaved work'(p) {
+    await p.goto(url + link18)
+    await button(p, 'Save design').click()
+    await p.getByRole('dialog').getByRole('textbox').fill('First')
+    await p.getByRole('dialog').getByRole('button', { name: 'Save design' }).click()
+    await p.getByRole('dialog').waitFor({ state: 'detached' })
+    await button(p, 'Reset').click()
+    await writePrivate(p)
+    await button(p, 'My designs').click()
+    await p.getByRole('button', { name: /^First/ }).click()
+    await price(p, '$4,495')
+    await stored(p)
+    await p.reload()
+    await price(p, '$4,495')
+    await button(p, 'Reopen your last design').click()
+    await price(p, '$3,490')
+    await checkPrivate(p)
+    // The saved ring is safe in My designs, so it isn't offered as unfinished.
+    await stored(p)
+    assert.equal(await button(p, 'Reopen your last design').count(), 0)
+  },
+  async 'an undone default ring is not unfinished work'(p) {
+    await p.goto(url)
+    await button(p, '18K').click()
+    await button(p, 'Undo design change').click()
+    await stored(p)
+    await p.goto('about:blank')
+    await p.goto(url + link18)
+    await price(p, '$4,495')
+    await stored(p)
+    assert.equal(await button(p, 'Reopen your last design').count(), 0)
   },
   async 'a second link does not lose earlier work'(p) {
     await p.goto(url)
@@ -204,6 +294,33 @@ const checks = {
     await p.waitForTimeout(200)
     await price(p, '$4,495')
     assert.ok(p.url().endsWith(link18))
+  },
+  async 'Back returns to an earlier link in the same tab'(p) {
+    await p.goto(url + link18)
+    await price(p, '$4,495')
+    await p.evaluate((hash) => (location.hash = hash), link18.replace('/18/', '/10/'))
+    await price(p, '$2,195')
+    await p.locator('.stone-controls .browse').click()
+    await p.goBack()
+    await p.locator('.picker').waitFor({ state: 'detached' })
+    await p.goBack()
+    await price(p, '$4,495')
+    assert.ok(p.url().endsWith(link18))
+    await p.goForward()
+    await price(p, '$2,195')
+  },
+  async 'closing a panel stays on the site when history is blocked'(p) {
+    await p.addInitScript(() => {
+      History.prototype.pushState = () => {
+        throw new DOMException('Blocked', 'SecurityError')
+      }
+    })
+    await p.goto(url)
+    await p.locator('.stone-controls .browse').click()
+    await p.locator('.done').click()
+    await p.waitForTimeout(300)
+    assert.ok(p.url().startsWith(url))
+    await price(p, '$3,490')
   },
   async 'Back after a refresh inside a panel is harmless'(p) {
     await p.goto(url)
