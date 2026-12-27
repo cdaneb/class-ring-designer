@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, normalize, selectStone, serialize } from '../src/catalog.ts'
+import { estimate, initial, normalize, selectStone, serialize, startRing } from '../src/catalog.ts'
 import { getStone, stones } from '../src/stones.ts'
+import { describe, describeGift, questions } from '../src/describe.ts'
+import { makeGift } from '../src/gifts.ts'
+import { plainPanel } from '../src/panels.ts'
 import { hardness, guide } from '../src/guide.ts'
 import { emptyEngraving } from '../src/personalization.ts'
 import { stoneChange, stoneChangeLabel } from '../src/stonePrices.ts'
@@ -180,4 +183,75 @@ test('Guidance states the catalog deadlines, limits and fees', () => {
   ])
     assert.ok(text.includes(fact), fact)
   assert.ok(guide.every((g) => g.page && g.items.length))
+})
+
+test('The default ring is described in plain language', () => {
+  assert.deepEqual(describe(initial, true), [
+    { label: 'Ring', value: 'Official Class Ring' },
+    { label: 'Size', value: 'Large · 12 × 10 mm' },
+    { label: 'Metal', value: '14K yellow gold' },
+    { label: 'Finish', value: 'Dark Antique' },
+    { label: 'Center stone', value: 'Black onyx · Smooth' },
+    { label: 'Hardness', value: '6.5–7' },
+    { label: 'Back', value: 'Closed' },
+    { label: 'Palmside', value: 'Smooth' },
+  ])
+})
+test('Personal details appear only when requested', () => {
+  const engraving = { ...emptyEngraving(), line1: 'DUTY' }
+  const d = normalize({ ...initial, fitNote: '9 left', engraving })
+  assert.match(JSON.stringify(describe(d, true)), /DUTY.*9 left/)
+  assert.doesNotMatch(JSON.stringify(describe(d, false)), /DUTY|9 left/)
+  assert.match(JSON.stringify(describe(d, false)), /Block/)
+  const panel = { ...plainPanel('domed'), mark: 'english', initials: 'QZX' }
+  const top = normalize({ ...initial, panel })
+  assert.match(JSON.stringify(describe(top, true)), /QZX/)
+  assert.doesNotMatch(JSON.stringify(describe(top, false)), /QZX/)
+  const inlay = normalize({ ...initial, stone: 'sim-ruby', inlay: { initials: 'QZX', font: 'block' } })
+  assert.match(JSON.stringify(describe(inlay, true)), /Gold inlay.*QZX/)
+  assert.doesNotMatch(JSON.stringify(describe(inlay, false)), /QZX/)
+  const charm = { ...makeGift('charm'), initials: 'QZX' }
+  assert.match(describeGift(charm, true).value, /QZX/)
+  assert.doesNotMatch(describeGift(charm, false).value, /QZX/)
+  assert.match(describeGift(charm, false).value, /ngrav/)
+})
+test('Metal tops, clusters and Battle rings describe only what they have', () => {
+  const labels = (d) => describe(normalize(d), true).map((r) => r.label)
+  const top = labels({ ...initial, panel: plainPanel('compass') })
+  assert.ok(top.includes('Metal top') && !top.includes('Center stone') && !top.includes('Hardness'))
+  const cluster = labels({
+    ...initial,
+    cluster: { code: 'A120D', surround: 'cz', karat: 14, center: 'sim-ruby' },
+  })
+  assert.ok(cluster.includes('Cluster') && !cluster.includes('Hardness'))
+  const battle = describe(normalize({ ...initial, family: 'battle' }), true)
+  assert.equal(battle.find((r) => r.label === 'Metal').value, 'Ultrium')
+  assert.ok(!battle.some((r) => r.label === 'Finish'))
+})
+test('Every unresolved charge becomes a question', () => {
+  const ruby = selectStone(initial, getStone('ruby'))
+  const order = normalize({
+    ...ruby,
+    gifts: [{ ...makeGift('pendant'), stone: 'onyx' }],
+    rings: [startRing('gold')],
+  })
+  for (const d of [ruby, order, { ...initial, cut: 'diamond' }]) {
+    const unknown = estimate(d).lines.filter((l) => l.amount === null)
+    assert.ok(unknown.length)
+    for (const row of unknown)
+      assert.ok(questions(d).some((q) => q.includes(row.name) && q.includes('p. ' + row.page)))
+    assert.equal(new Set(questions(d)).size, questions(d).length)
+  }
+  assert.ok(questions(initial).some((q) => q.includes('finger size')))
+  assert.ok(!questions(initial).some((q) => q.includes('stones on display')))
+  assert.ok(questions(ruby).some((q) => q.includes('stones on display')))
+  const supplied = normalize({ ...ruby, source: 'cadet' })
+  assert.ok(questions(supplied).some((q) => q.includes('Authorization Form')))
+  const star = selectStone(initial, getStone('black-star-sapphire'))
+  assert.ok(questions(star).some((q) => q.includes('star sapphire is available')))
+  const mount = { style: 'crown', inset: 'diamond', weight: '1-2', grade: 'VS1' }
+  assert.ok(questions(normalize({ ...initial, mount })).some((q) => q.includes('1/3 ct')))
+  assert.ok(
+    !questions(normalize({ ...initial, family: 'battle' })).some((q) => q.includes('gold prices')),
+  )
 })

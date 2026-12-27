@@ -70,11 +70,13 @@ import { giftNames } from './gifts'
 import { Dialog, IconButton } from './Dialog'
 import { LibraryDialog } from './LibraryDialog'
 import { GuideDialog } from './GuideDialog'
+import { Disclaimer, PriceLines } from './PriceLines'
+import { SummaryDialog } from './SummaryDialog'
 import './decisions.css'
 import './mobile.css'
 const giftViews = ['Overview', 'Front', 'Right', 'Left', 'Back', 'Detail']
 
-type Panel = 'price' | 'save' | 'library' | 'share' | 'guide'
+type Panel = 'price' | 'save' | 'library' | 'share' | 'guide' | 'summary'
 function hasInitials(d: Design) {
   return !!(d.inlay?.initials || d.panel?.initials?.replaceAll('_', ''))
 }
@@ -756,6 +758,7 @@ function App() {
             <p className="independent">
               <span>Independent preview and price estimate. Order through Herff Jones.</span>{' '}
               <button onClick={() => setPanel('guide')}>Catalog guide</button>
+              <button onClick={() => setPanel('summary')}>Order summary</button>
             </p>
             {extra && (
               <div className="gift-editor accents">
@@ -925,53 +928,25 @@ function App() {
           <p>
             {capital(master.size)} · {styleName(master)} · Class of 2028
           </p>
-          {quote.lines.map((row, i) => (
-            <div key={i + row.name}>
-              {i === ring.lines.length && (
-                <>
-                  <div className="item between">
-                    <strong>{ring.quote ? 'Known ring subtotal' : 'Ring subtotal'}</strong>
-                    <strong>{money(ring.subtotal)}</strong>
-                  </div>
-                  <h3>Accessories{draft ? ' · including preview' : ''}</h3>
-                </>
-              )}
-              <div className={'item between' + (row.section ? ' new-ring' : '')}>
-                <span>
-                  {row.name} <small>p. {row.page}</small>
-                </span>
-                <b>
-                  {row.amount === null ? 'Quote required' : row.amount ? money(row.amount) : 'Included'}
-                </b>
-              </div>
-            </div>
-          ))}
-          {quote.lines.length > ring.lines.length ? (
-            <div className="item between">
-              <strong>
-                Accessory subtotal
-                {quote.lines.slice(ring.lines.length).some((l) => l.amount === null)
-                  ? ' before quotes'
-                  : ''}
-              </strong>
-              <strong>{money(quote.subtotal - ring.subtotal)}</strong>
-            </div>
-          ) : null}
-          <div className="item between">
-            <strong>{quote.quote ? 'Known subtotal' : 'Estimated total'}</strong>
-            <strong>{money(quote.subtotal)}</strong>
-          </div>
-          <p>
-            {quote.quote &&
-              'Charges marked “Quote required” are excluded. Ask Herff Jones for a quote before relying on the total. '}
-            Based on the Herff Jones Class of 2028 catalog. Prices checked December 22, 2026. Gold prices
-            may change. This independent estimate excludes taxes and shipping.
-          </p>
-          <button className="outline" onClick={() => window.print()}>
+          <PriceLines d={preview} previewing={!!draft} />
+          <Disclaimer d={preview} />
+          <button className="outline" onClick={() => setPanel('summary')}>
             <Printer />
-            Print estimate
+            Order summary
           </button>
         </Dialog>
+      )}
+      {panel === 'summary' && (
+        <SummaryDialog
+          d={preview}
+          previewing={!!draft}
+          extraRing={!!extra}
+          without3D={failure || lost}
+          sheet={(shots, inscription) =>
+            ready && !loading ? api.current?.sheet(shots, 480, inscription) : undefined
+          }
+          close={close}
+        />
       )}
       {panel === 'guide' && <GuideDialog close={close} />}
       {panel === 'save' && (

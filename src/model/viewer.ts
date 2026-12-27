@@ -579,6 +579,29 @@ export function createViewer(
       draw()
       return png
     },
+    // Square images of the ring for the order summary. An accessory in preview stays hidden.
+    // The band shows in several views, so a private inscription can be left out of all of them.
+    sheet(shots: Shot[], size: number, inscription: boolean) {
+      if (pending || !previous) return
+      const [w, h] = [canvas.width, canvas.height]
+      const gift = activeGift
+      const shown = body.visible
+      activeGift = undefined
+      accessory.visible = false
+      body.visible = gem.visible = true
+      engraving.visible = inscription
+      renderer.setSize(size, size, false)
+      const images = shots.map((shot) => {
+        draw(pose(shot, !!previous?.engraving), 1)
+        return canvas.toDataURL('image/png')
+      })
+      activeGift = gift
+      accessory.visible = true
+      body.visible = gem.visible = engraving.visible = shown
+      renderer.setSize(w, h, false)
+      draw()
+      return images
+    },
     destroy() {
       version++
       clearTimeout(settle)

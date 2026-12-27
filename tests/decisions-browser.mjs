@@ -2,6 +2,8 @@
 // its own browser context, so stored drafts never leak between checks.
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
+import { estimate, initial, normalize, serialize, startRing } from '../src/catalog.ts'
+import { giftKinds, makeGift } from '../src/gifts.ts'
 
 const url = process.env.BASE_URL ?? 'http://127.0.0.1:4175/'
 const only = process.env.ONLY
@@ -465,6 +467,61 @@ const checks = {
     await button(p, 'Metal top').click()
     assert.equal(await p.getByText(/hardness/i).count(), 0)
   },
+  async 'the 3D summary shows the whole order'(p) {
+    const order = normalize({
+      ...initial,
+      gifts: [makeGift('pendant'), makeGift('frame')],
+      rings: [startRing('battle')],
+    })
+    await p.goto(url + serialize(order))
+    await openInside(p)
+    await button(p, 'Block').click()
+    await line(p).fill('DUTY')
+    await button(p, 'Order summary').click()
+    await p.waitForFunction(() => document.querySelectorAll('.summary figure img').length === 5, null, {
+      timeout: 30000,
+    })
+    const text = await dialog(p).innerText()
+    assert.match(text, /DUTY/)
+    for (const row of estimate(order).lines) assert.ok(text.includes(row.name), row.name)
+    assert.match(text, /Questions to ask/)
+    const overview = p.locator('.summary figure img').first()
+    const engraved = await overview.getAttribute('src')
+    await dialog(p).getByLabel('Include personal details').uncheck()
+    assert.doesNotMatch(await dialog(p).innerText(), /DUTY/)
+    // The inside view goes, and the overview is drawn again without the inscription.
+    await p.waitForFunction(
+      (src) => {
+        const images = [...document.querySelectorAll('.summary figure img')]
+        return images.length === 4 && images[0].src !== src
+      },
+      engraved,
+      { timeout: 15000 },
+    )
+    assert.ok(!p.url().includes('DUTY'))
+  },
+  async 'long summaries print in full'(p) {
+    const gifts = [...giftKinds, 'pendant'].map(makeGift)
+    await p.goto(url + serialize(normalize({ ...initial, gifts })))
+    await button(p, 'Order summary').click()
+    await p.emulateMedia({ media: 'print' })
+    const box = await dialog(p).evaluate((d) => ({ s: d.scrollHeight, c: d.clientHeight }))
+    assert.ok(box.s <= box.c + 1, JSON.stringify(box))
+    if (process.env.ENGINE !== 'webkit') {
+      const pdf = (await p.pdf({ preferCSSPageSize: true, format: 'Letter' })).toString('latin1')
+      assert.ok(pdf.match(/\/Type\s*\/Page\b/g).length > 1)
+    }
+  },
+  async 'the summary works without images'(p) {
+    await p.goto(url)
+    await button(p, /View price breakdown|Price breakdown/i).click()
+    await button(dialog(p), 'Order summary').click()
+    await dialog(p).getByText('Images unavailable. 3D could not start on this device.').waitFor()
+    assert.match(await dialog(p).innerText(), /Black onyx · Smooth[^]*\$3,490/)
+    await button(dialog(p), 'Print or save as PDF').waitFor()
+    await p.goBack()
+    await dialog(p).waitFor({ state: 'detached' })
+  },
   async 'the independent notice is visible without opening anything'(p) {
     await p.goto(url)
     const notice = p.getByText('Independent preview and price estimate. Order through Herff Jones.')
@@ -535,11 +592,13 @@ const checks = {
   },
 }
 
-// Independent contexts can run together. Keep the count low because each
-// page renders in software.
-const queue = Object.entries(checks).filter(([name]) => !only || new RegExp(only).test(name))
+// Independent contexts can run together. Checks marked 3D render in software, so
+// one worker takes them all and they never compete with each other.
+const selected = Object.entries(checks).filter(([name]) => !only || new RegExp(only).test(name))
+const queue = selected.filter(([name]) => !name.includes('3D'))
+const queue3D = selected.filter(([name]) => name.includes('3D'))
 const failures = []
-async function work() {
+async function work(queue) {
   for (let next = queue.shift(); next; next = queue.shift()) {
     const [name, check] = next
     const context = await browser.newContext({
@@ -569,6 +628,6 @@ async function work() {
     await context.close()
   }
 }
-await Promise.all([work(), work(), work()])
+await Promise.all([work(queue3D), work(queue), work(queue)])
 await browser.close()
 if (failures.length) process.exit(1)

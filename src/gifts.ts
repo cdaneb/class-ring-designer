@@ -157,30 +157,21 @@ export function normalizeGift(item: Gift): Gift {
 }
 export const giftTitle = (g: Gift) =>
   giftNames[g.kind] + (giftSizes(g.kind).length > 1 ? ' · ' + giftSizeName(g.kind, g.size) : '')
-export function giftLines(g: Gift): Line[] {
-  const page = giftPage(g.kind)
-  const items: Line[] = []
-  const title = (g.quantity > 1 ? g.quantity + ' × ' : '') + giftTitle(g)
-  const add = (name: string, amount: number | null, pageRef = page) =>
-    items.push({ name, page: pageRef, amount: amount === null ? null : amount * g.quantity })
-  add(title + (keepsakes.includes(g.kind) ? '' : ' · ' + giftMetals[g.metal]), baseGift(g))
-  if (g.natural) add('Natural finish · ' + title, 20, 14)
-  // Page 14 excludes stones. The ring price tables do not give accessory
-  // setting sizes, labor or a cufflink multiplier. Keep all options visible.
-  if (g.cluster || g.stone) {
-    const c = g.cluster,
-      m = g.mount,
-      s = getStone(c ? c.center : g.stone!)
-    const label = s.family + ' ' + s.name
-    const setting = c
-      ? c.code +
+export function giftSetting(g: Gift) {
+  if (!g.cluster && !g.stone) return ''
+  const c = g.cluster,
+    m = g.mount,
+    s = getStone(c ? c.center : g.stone!)
+  const label = s.family + ' ' + s.name
+  return c
+    ? c.code +
         ' · ' +
         c.karat +
         'KW · ' +
         (c.surround === 'cz' ? 'CZ' : 'Diamond') +
         ' cluster · ' +
         label
-      : label +
+    : label +
         ' · ' +
         cutNames[g.cut!] +
         (m
@@ -192,8 +183,19 @@ export function giftLines(g: Gift): Line[] {
             accentName(m.inset) +
             (m.inset === 'diamond' ? ' ' + m.grade : '')
           : '')
-    add(giftNames[g.kind] + ' · ' + setting, null, 14)
-  }
+}
+export function giftLines(g: Gift): Line[] {
+  const page = giftPage(g.kind)
+  const items: Line[] = []
+  const title = (g.quantity > 1 ? g.quantity + ' × ' : '') + giftTitle(g)
+  const add = (name: string, amount: number | null, pageRef = page) =>
+    items.push({ name, page: pageRef, amount: amount === null ? null : amount * g.quantity })
+  add(title + (keepsakes.includes(g.kind) ? '' : ' · ' + giftMetals[g.metal]), baseGift(g))
+  if (g.natural) add('Natural finish · ' + title, 20, 14)
+  // Page 14 excludes stones. The ring price tables do not give accessory
+  // setting sizes, labor or a cufflink multiplier. Keep all options visible.
+  const setting = giftSetting(g)
+  if (setting) add(giftNames[g.kind] + ' · ' + setting, null, 14)
   if (g.initials !== undefined) add(giftNames[g.kind] + ' · engraving', null)
   return items
 }
