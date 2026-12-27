@@ -585,6 +585,9 @@ function App() {
               </IconButton>
             </div>
           </div>
+          <div className="message" role="status">
+            {status}
+          </div>
           <div className="stage" aria-busy={!failure && !lost && (!painted || loading)}>
             <canvas
               key={attempt}
@@ -1110,7 +1113,6 @@ function App() {
           )}
         </Dialog>
       )}
-      <div role="status">{status}</div>
     </>
   )
 }

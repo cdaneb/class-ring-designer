@@ -128,6 +128,53 @@ const checks = {
     await stored(p)
     await price(p, '$3,490')
   },
+  async '3D messages leave controls clear'(p) {
+    await p.goto(url)
+    await p.locator('.thumbs img').last().waitFor()
+    const clear = async (at) =>
+      assert.deepEqual(
+        await p.evaluate(() => {
+          const s = document.querySelector('[role="status"]').getBoundingClientRect()
+          const problems = []
+          if (!s.width || s.left < 0 || s.top < 0 || s.right > innerWidth || s.bottom > innerHeight)
+            problems.push('message offscreen')
+          for (const el of document.querySelectorAll('button,select,input')) {
+            const r = el.getBoundingClientRect()
+            if (!r.width || el.disabled) continue
+            const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+            if (!top || !(el.contains(top) || top.contains(el))) continue
+            if (r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top)
+              problems.push(el.getAttribute('aria-label') || el.innerText)
+          }
+          return problems
+        }),
+        [],
+        at,
+      )
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+      [320, 568],
+      [844, 390],
+    ]) {
+      await p.setViewportSize({ width, height })
+      await button(p, 'Reset').click()
+      await p.locator('.stone-controls .browse').click()
+      await p.locator('[data-stone="amethyst-light"]').click()
+      await p
+        .getByRole('status')
+        .getByText(/requires an open back/)
+        .waitFor()
+      await clear(width + ' picker')
+      await p.locator('.done').click()
+      await clear(width + ' ring')
+      if (width === 390) {
+        await button(p, 'Full screen').click()
+        await clear('full screen')
+        await button(p, 'Exit full screen').click()
+      }
+    }
+  },
   async 'blocked storage still allows editing'(p) {
     await p.addInitScript(() => {
       IDBFactory.prototype.open = () => {

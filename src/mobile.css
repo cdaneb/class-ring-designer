@@ -280,8 +280,12 @@ summary,
     padding-block: 8px;
     margin-top: -8px;
   }
-  [role='status']:not(:empty) {
-    bottom: calc(88px + var(--bottom));
+  .message:not(:empty) {
+    top: 58px;
+    max-width: calc(100% - 116px);
+    padding: 8px 12px;
+    font-size: 12px;
+    line-height: 1.35;
   }
 }
 @media screen and (max-width: 900px) {
