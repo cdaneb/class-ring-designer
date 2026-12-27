@@ -317,21 +317,19 @@ const checks = {
   async 'step tabs leave browser shortcuts alone'(p) {
     await p.goto(url)
     await openStep(p, 'Stone')
-    const canceled = await p
-      .getByRole('tab', { name: 'Stone' })
-      .evaluate((tab) =>
-        ['altKey', 'metaKey', 'ctrlKey'].map(
-          (key) =>
-            !tab.dispatchEvent(
-              new KeyboardEvent('keydown', {
-                key: 'ArrowLeft',
-                [key]: true,
-                bubbles: true,
-                cancelable: true,
-              }),
-            ),
-        ),
-      )
+    const canceled = await p.getByRole('tab', { name: 'Stone' }).evaluate((tab) =>
+      ['altKey', 'metaKey', 'ctrlKey'].map(
+        (key) =>
+          !tab.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'ArrowLeft',
+              [key]: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          ),
+      ),
+    )
     assert.deepEqual(canceled, [false, false, false])
     assert.equal(await p.locator('[role=tab][aria-selected=true]').innerText(), 'Stone')
   },
