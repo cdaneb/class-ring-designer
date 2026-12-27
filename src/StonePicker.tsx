@@ -5,6 +5,7 @@ import {
   canSupply,
   estimate,
   money,
+  normalize,
   panelStone,
   selectStone,
   stoneCharge,
@@ -22,6 +23,7 @@ import {
   type Stone,
   type Cut,
 } from './stones'
+import { stoneChange, stoneChangeLabel } from './stonePrices'
 import atlas from './stone-swatches.webp'
 import defaultSwatches from './onyx-swatches.webp'
 import './stones.css'
@@ -50,6 +52,8 @@ function charge(d: Design) {
   if (d.stone === 'onyx' && d.cut !== 'smooth' && d.source === 'catalog') return 'Confirm price'
   return row.amount ? '+' + money(row.amount) : 'Included'
 }
+const difference = (from: Design, patch: Partial<Design>) =>
+  stoneChangeLabel(stoneChange(from, normalize({ ...from, ...patch })))
 type Controls = { d: Design; change: (patch: Partial<Design>) => void }
 function CutGrid({ d, change }: Controls) {
   const s = getStone(d.stone),
@@ -72,14 +76,14 @@ function CutGrid({ d, change }: Controls) {
               >
                 <Jewel stone={variant} cut={d.cut} />
                 <span>{variant.variant}</span>
-                <small>{charge({ ...d, stone: variant.id })}</small>
+                <small>{variant === s ? 'Selected' : difference(d, { stone: variant.id })}</small>
               </button>
             ))
           : cuts.map((c) => (
               <button key={c} aria-pressed={d.cut === c} onClick={() => change({ cut: c })}>
                 <Jewel stone={s} cut={c} />
                 <span>{cutNames[c]}</span>
-                <small>{charge({ ...d, cut: c })}</small>
+                <small>{d.cut === c ? 'Selected' : difference(d, { cut: c })}</small>
               </button>
             ))}
       </div>
@@ -228,7 +232,7 @@ export function StonePicker({ d, change, close }: Controls & { close: () => void
           </label>
         </div>
         <p>
-          {visible.length} of {pool.length} stones · Prices show the stone add-on
+          {visible.length} of {pool.length} stones · Prices show the change to your ring
         </p>
       </div>
       <div className="stone-scroll" ref={results}>
@@ -271,7 +275,7 @@ export function StonePicker({ d, change, close }: Controls & { close: () => void
                         {panelStone(next) ? ' panel' : ''}
                       </span>
                       {s.month && <small>{s.month}</small>}
-                      <b>{charge(next)}</b>
+                      <b>{selected ? 'Selected' : difference(d, next)}</b>
                     </button>
                   )
                 })}
