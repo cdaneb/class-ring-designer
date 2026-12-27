@@ -76,6 +76,9 @@ dialog a {
 dialog .between {
   gap: 12px;
 }
+dialog .item small {
+  font-size: 12px;
+}
 @media screen and (max-width: 380px) {
   dialog h2 {
     font-size: 29px;
