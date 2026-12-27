@@ -1,4 +1,4 @@
-// Turn the class crest JPEG into the transparent logo and browser icons.
+// Cut the 28 and its chain out of the class crest JPEG for the logo and browser icons.
 // Usage: node scripts/crest.mjs /path/to/class28crest.jpg
 // The source has a white background and a black outline. Keep it out of the repository.
 // Coordinates below refer to the 1206 x 1723 original.
@@ -60,11 +60,8 @@ try {
       }
       const original = canvas(w, h)
       original.getContext('2d').drawImage(img, 0, 0)
-      const crest = canvas(w, h)
-      crest.getContext('2d').drawImage(img, 0, 0)
-      cutout(crest)
 
-      // The smallest icon shows only the 28 and its chain. Talons cross the chain, so
+      // The logo shows only the 28 and its chain. Talons cross the chain, so
       // cover them with clean links from the same chain, then cut along its outer edge.
       const shield = canvas(w, h)
       const g = shield.getContext('2d')
@@ -205,17 +202,16 @@ try {
         o.drawImage(step, (width - ow) / 2, (height - oh) / 2, ow, oh)
         return out
       }
-      const full = [0, 248, 1206, 1328]
-      const small = [285, 957, 636, 498]
+      const area = [285, 957, 636, 498]
       const png = (c) => c.toDataURL('image/png').split(',')[1]
       return {
-        'crest.webp': render(crest, full, 145, 160).toDataURL('image/webp', 0.9).split(',')[1],
-        'favicon-16.png': png(render(shield, small, 16)),
-        'favicon-32.png': png(render(crest, full, 32)),
-        'favicon-48.png': png(render(crest, full, 48)),
-        'apple-touch-icon.png': png(render(crest, full, 180, 180, 12, '#faf9f6')),
+        'logo.webp': render(shield, area, 204, 160).toDataURL('image/webp', 0.9).split(',')[1],
+        'icon-16.png': png(render(shield, area, 16)),
+        'icon-32.png': png(render(shield, area, 32)),
+        'icon-48.png': png(render(shield, area, 48)),
+        'home-icon.png': png(render(shield, area, 180, 180, 14, '#faf9f6')),
         // For inspection only. This one is never written to public/.
-        shield: png(render(shield, small, 636, 498)),
+        shield: png(render(shield, area, 636, 498)),
       }
     },
     (await readFile(source)).toString('base64'),

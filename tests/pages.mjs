@@ -47,12 +47,13 @@ assert.ok(
   'Messaging apps need the absolute preview image address',
 )
 const page = files.get(prefix + 'index.html').data.toString()
-for (const icon of ['favicon-16.png', 'favicon-32.png', 'favicon-48.png', 'apple-touch-icon.png']) {
+for (const icon of ['icon-16.png', 'icon-32.png', 'icon-48.png', 'home-icon.png']) {
   assert.ok(files.has(prefix + icon), 'Missing ' + icon)
   assert.ok(page.includes('href="./' + icon + '"'), icon + ' is not linked with a relative path')
 }
-assert.ok(files.has(prefix + 'crest.webp'), 'Missing crest.webp')
-assert.ok(!files.has(prefix + 'crest.svg'), 'The old drawn crest is still published')
+assert.ok(files.has(prefix + 'logo.webp'), 'Missing logo.webp')
+for (const old of ['crest.svg', 'crest.webp', 'favicon-32.png', 'apple-touch-icon.png'])
+  assert.ok(!files.has(prefix + old), 'The old ' + old + ' is still published')
 files.set(prefix, files.get(prefix + 'index.html'))
 const requests = new Set()
 const errors = []

@@ -502,7 +502,7 @@ function App() {
     <>
       <header inert={full}>
         <div className="brand">
-          <img src="./crest.webp" width="145" height="160" alt="" />
+          <img src="./logo.webp" width="204" height="160" alt="" />
           <strong>West Point</strong>
           <span>Class of 2028</span>
         </div>

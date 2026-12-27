@@ -53,7 +53,7 @@ Regenerate only affected assets and commit the resulting derivatives. Install Pl
 | Cluster, panel or accessory previews | Run the relevant `node scripts/cluster-swatches.mjs`, `node scripts/panel-swatches.mjs` or `node scripts/gift-swatches.mjs`. |
 | Academy contours | Run `node scripts/academy-die.mjs` to generate the Academy PNG, then follow the elevation step below. |
 | Either elevation PNG master | Run `node scripts/mobile-assets.mjs` with `cwebp` installed. It checks lossless WebP pixel parity. Refresh affected gift swatches and the poster. |
-| Class crest logo or browser icons | `node scripts/crest.mjs <crest.jpg>` with the owner's 1206 × 1723 JPEG, which stays out of Git. Inspect the 16 px icon, which shows only the 28 and its chain. Add a second path to save a large copy of that cutout. |
+| Logo or browser icons | `node scripts/crest.mjs <crest.jpg>` with the owner's 1206 × 1723 JPEG, which stays out of Git. Every image shows only the 28 and its chain. Add a second path to save a large copy for inspection. |
 | Default ring, framing or lighting | `node scripts/poster.mjs` renders the starting image and the link preview. |
 
 ## Verify and release

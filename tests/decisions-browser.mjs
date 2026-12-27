@@ -695,9 +695,9 @@ const checks = {
     assert.ok(await fits())
     assert.match(await dialog(p).innerText(), /A ring with quite a long name/)
   },
-  async 'crest images are transparent without a white halo'(p) {
+  async 'logo images are transparent without a white halo'(p) {
     await p.goto(url)
-    for (const file of ['crest.webp', 'favicon-16.png', 'favicon-32.png', 'favicon-48.png']) {
+    for (const file of ['logo.webp', 'icon-16.png', 'icon-32.png', 'icon-48.png']) {
       const r = await p.evaluate(async (src) => {
         const i = new Image()
         i.src = src
@@ -719,12 +719,12 @@ const checks = {
       assert.deepEqual([r.bottom, r.middle, r.halo], [[0, 0], 255, 0], file)
     }
   },
-  async 'the header shows the crest at a readable size'(p) {
+  async 'the header logo is the 28 and its chain'(p) {
     for (const [width, height, least] of [
-      [1440, 900, 46],
-      [390, 844, 40],
-      [320, 568, 38],
-      [844, 390, 34],
+      [1440, 900, 44],
+      [390, 844, 36],
+      [320, 568, 32],
+      [844, 390, 32],
     ]) {
       await p.setViewportSize({ width, height })
       await p.goto(url)
@@ -741,7 +741,7 @@ const checks = {
         }
       })
       assert.ok(r.tall >= least, width + ': ' + r.tall)
-      assert.ok(Math.abs(r.ratio - 1206 / 1328) < 0.03, width + ' ratio ' + r.ratio)
+      assert.ok(Math.abs(r.ratio - 636 / 498) < 0.03, width + ' ratio ' + r.ratio)
       assert.ok(r.inside && r.fits && r.clear, width + ' ' + JSON.stringify(r))
     }
   },
