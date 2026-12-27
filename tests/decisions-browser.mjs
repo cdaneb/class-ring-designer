@@ -500,6 +500,20 @@ const checks = {
     )
     assert.ok(!p.url().includes('DUTY'))
   },
+  async 'the 3D summary hides letters on a previewed extra ring'(p) {
+    const panel = { style: 'domed', white: false, accent: 'diamond', mark: 'english', initials: '' }
+    const rings = [{ ...startRing('gold') }]
+    rings[0].item = normalize({ ...rings[0].item, panel })
+    await p.goto(url + serialize(normalize({ ...initial, rings })))
+    await button(p, 'Accessories').click()
+    await p.locator('.gift-row button').first().click()
+    await p.getByLabel('Initials').fill('QZX')
+    await button(p, 'Order summary').click()
+    await p.locator('.summary figure img').first().waitFor({ timeout: 30000 })
+    await dialog(p).getByLabel('Include personal details').uncheck()
+    await dialog(p).getByText('Images are left out because they show personal details.').waitFor()
+    assert.equal(await p.locator('.summary figure img').count(), 0)
+  },
   async 'long summaries print in full'(p) {
     const gifts = [...giftKinds, 'pendant'].map(makeGift)
     await p.goto(url + serialize(normalize({ ...initial, gifts })))

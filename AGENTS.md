@@ -16,7 +16,7 @@ This is an independent West Point Class of 2028 design preview and catalog estim
 
 1. Start with `Design`, `choices`, `initial` and `normalize` in `src/catalog.ts`. Use `selectStone` for stone transitions. Enforce compatibility in the domain layer so restored designs and shared links follow the same rules as the controls. Check that removed options also lose their charges.
 2. Follow `change`, `apply` and `travel` in `src/main.tsx` and the undo rules in `src/history.ts`. Editors live in `StonePicker.tsx`, `TopControls.tsx`, `SettingControls.tsx`, `PersonalizationControls.tsx` and `GiftControls.tsx`. Accessory and additional-ring drafts affect the preview estimate before Add or Update commits them. Back must discard drafts. Additional rings cannot contain nested orders.
-3. For a new field, check pricing, URL parsing and serialization, private storage, history comparison, viewer rebuild conditions and swatch generation. Test switching away from the option as well as selecting it.
+3. For a new field, add it to `describe` and the row order in `src/describe.ts` so the order summary and comparison show it. Also check pricing, URL parsing and serialization, private storage, history comparison, viewer rebuild conditions and swatch generation. Test switching away from the option as well as selecting it.
 4. Keep keyboard and touch alternatives for 3D actions. Check component CSS alongside `src/style.css` and the last-loaded `src/mobile.css`. `useMobileViewport.ts` handles the software keyboard. Keep the active input reachable, and check the price and save controls in both orientations.
 
 ## Price estimates
@@ -25,7 +25,7 @@ This is an independent West Point Class of 2028 design preview and catalog estim
 - Use `ringLines`, `lineItems` and `estimate` in `src/catalog.ts` for totals. Zero means included. A `null` amount requires a quote, contributes nothing to the known subtotal and makes the total `null`. Preserve unresolved entries and unusual printed amounts until supported by a source.
 - Stone tiles use `src/stonePrices.ts` to show the net change to the ring. A stone with an unknown price must never read as free or unchanged.
 - Verify the base price after changing a stone. The default costs $3,490. Light amethyst requires an open back, so its $40 addition applies to $3,110 and yields $3,150. Check quantities, pair pricing and included centers for duplicate charges.
-- For price corrections, record the evidence in the price register and update the relevant independent fixtures in `tests/*.test.mjs`. Keep expected values independent of the implementation tables.
+- `src/guide.ts` summarizes catalog guidance and hardness. Record its sources in the price register and never fill in values the catalog omits. For price corrections, record the evidence in the price register and update the relevant independent fixtures in `tests/*.test.mjs`. Keep expected values independent of the implementation tables.
 
 ## Sharing and storage
 
@@ -33,6 +33,8 @@ This is an independent West Point Class of 2028 design preview and catalog estim
 - Keep design names, fit notes, inscriptions, accessory engraving, artwork and photos out of public URLs. Ring-top initials require explicit opt-in. Preserve treatment flags and redacted letter counts where they affect pricing. Both copy and native share should use the same filtered link.
 - `src/storage.ts` stores designs in IndexedDB (`usma28-studio`, store `designs`). Pair changes to `privateFields` with `restoreDesign` and check `differentPrivateFields` in `src/history.ts`. Verify private data survives local reopening and stays absent in a second browser profile.
 - `src/drafts.ts` keeps unfinished work in a separate database (`usma28-draft`). Do not raise the version of `usma28-studio` for drafts, because an earlier release could no longer open it after a rollback. Each tab owns its draft, and every change reads and writes in one transaction. Opening a link, a saved design or an earlier draft must leave unsaved work recoverable, including from a second tab.
+- Saving stamps the saved design's ID on every undo step of the same ring. **Update** must never target a different ring after undo. Rename in one transaction without rebuilding the row, so private fields stay as stored.
+- The order summary can leave out personal details. The band is visible in the overview, so `sheet` in `viewer.ts` hides the inscription in every image, and images are dropped when the ring top carries letters or artwork. Check the images as well as the text after changing either.
 - `useBackLayers.ts` adds one history entry per open panel. Entries from the same visit can hold an older design, so rewrite their URL on `popstate` and keep the equality check at the start of the `hashchange` listener in `main.tsx`. Entries from an earlier link keep their own URL. Without these rules, Back reloads the public version and loses private text. Preserve `history.state` when replacing the URL.
 - Keep upload validation and processing local in `src/artwork.ts`. Retain only the processed stencil or cropped frame insert. Use synthetic inputs in tests. Avoid committing personal uploads, original catalog photos or private exports.
 
@@ -63,6 +65,8 @@ BASE_URL=http://127.0.0.1:4175/ npm run test:browser
 BASE_URL=http://127.0.0.1:4175/ npm run test:mobile
 ```
 
+- `tests/decisions-browser.mjs` runs as part of both commands, in Chromium and WebKit. Use `ONLY=<pattern>` for selected checks and `ENGINE=webkit` for Safari's engine. Name a check with `3D` when it needs the renderer. Those run one at a time because they render in software.
+- After changing the order summary, print the default ring and an order with many accessories to PDF and inspect every page.
 - For loading, asset or hosting changes run `npm run check:pages` after building. It starts its own nested-path loopback server, checks deferred assets and replays 1,500 visits. Budgets are 3 MB for the site, 1.85 MB raw and 1 MB with text compressed for the initial view. Report local simulations separately from live traffic or physical-device testing.
 - The public project path is `/class-ring-designer/` even though the package is named `class-ring-visualizer`. Keep Vite's relative base and use imported or relative asset URLs. `.github/workflows/pages.yml` publishes only `dist/`. Serving the checkout root exposes the uncompiled `/src/main.tsx` entry and produces a blank page.
 - Keep `public/.nojekyll`, font licenses and generated third-party notices in the release. Leave `dist/`, `work/`, dependencies and the optional `npm run package:pages` ZIP out of Git.

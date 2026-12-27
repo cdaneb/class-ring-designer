@@ -948,7 +948,7 @@ function App() {
         <SummaryDialog
           d={preview}
           previewing={!!draft}
-          extraRing={!!extra}
+          extraRing={extra?.item}
           without3D={failure || lost}
           sheet={(shots, inscription) =>
             ready && !loading ? api.current?.sheet(shots, 480, inscription) : undefined

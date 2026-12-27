@@ -27,7 +27,7 @@ export function SummaryDialog({
 }: {
   d: Design
   previewing: boolean
-  extraRing: boolean
+  extraRing?: Design
   without3D: boolean
   sheet: (shots: Shot[], inscription: boolean) => string[] | undefined
   close: () => void
@@ -35,9 +35,11 @@ export function SummaryDialog({
   const [personal, setPersonal] = useState(true)
   const [images, setImages] = useState<string[]>()
   const views: Shot[] = ['Perspective', 'Top', 'Class', 'Academy']
-  if (d.engraving && personal) views.push('Inside')
+  // The canvas shows an additional ring while it is being previewed.
+  const drawn = extraRing ?? d
+  if (drawn.engraving && personal) views.push('Inside')
   // Letters and artwork on a ring top show in most views.
-  const marked = !!(d.inlay?.initials || d.panel?.initials || d.artwork)
+  const marked = !!(drawn.inlay?.initials || drawn.panel?.initials || drawn.artwork)
   const render = useRef(sheet)
   render.current = sheet
   useEffect(() => {
