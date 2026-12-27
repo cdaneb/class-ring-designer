@@ -48,6 +48,7 @@ import {
   type Design,
 } from './catalog'
 import { library, type Saved } from './storage'
+import { readDrafts, resolveDrafts, saveDraft, savePrevious, setAside } from './drafts'
 import { emptyHistory, record, step, type Snapshot } from './history'
 import type { createViewer } from './model/viewer'
 import { views, lighting, type Shot, type Light } from './viewOptions'
@@ -121,6 +122,11 @@ function App() {
     design: parseDesign(location.hash) ?? initial,
   }))
   const master = current.design
+  const [previous, setPrevious] = useState<Snapshot[]>([])
+  const aside = useRef(previous)
+  // Set once this page holds work that isn't just an opened link.
+  const working = useRef(false)
+  const latest = useRef(current)
   const [picking, setPicking] = useState(false)
   const [shopping, setShopping] = useState(false)
   const [edit, setEdit] = useState<Editor>()
@@ -188,16 +194,28 @@ function App() {
   const edits = useRef(emptyHistory())
   function show(next: Snapshot) {
     setCurrent(next)
+    latest.current = next
     try {
       history.replaceState(null, '', serialize(next.design))
     } catch {
       /* Embedded previews may block history. */
     }
   }
+  // Drafts are a convenience. Editing continues if the browser blocks storage.
+  function keep(work?: Snapshot) {
+    working.current = !!work
+    saveDraft(work).catch(() => {})
+  }
+  function keepPrevious(items: Snapshot[]) {
+    aside.current = items
+    setPrevious(items)
+    savePrevious(items).catch(() => {})
+  }
   function apply(design: Design, { savedId }: { savedId?: string } = current) {
     const next = { design, savedId }
     edits.current = record(edits.current, current, next, Date.now())
     show(next)
+    keep(next)
   }
   function travel(redo: boolean) {
     const { history, to } = step(edits.current, current, redo)
@@ -205,6 +223,7 @@ function App() {
     edits.current = history
     if (to.design.cluster || to.design.panel || to.design.family !== d.family) setPicking(false)
     show(to)
+    keep(to)
     setStatus('')
   }
   function change(patch: Partial<Design>) {
@@ -263,6 +282,7 @@ function App() {
     }
     shop(false)
     apply(initial, {})
+    keep()
     go('Perspective')
     setLight('Studio')
     setStatus('')
@@ -312,6 +332,10 @@ function App() {
     const hash = () => {
       const value = parseDesign(location.hash)
       if (value) {
+        if (working.current) {
+          keepPrevious(setAside(latest.current, aside.current))
+          keep()
+        }
         edits.current = emptyHistory()
         setPicking(false)
         setEdit(undefined)
@@ -320,10 +344,31 @@ function App() {
         setBox(false)
         setShot('Perspective')
         api.current?.go('Perspective')
-        setCurrent({ design: value })
+        latest.current = { design: value }
+        setCurrent(latest.current)
       } else if (location.hash) message('This design link is invalid.')
     }
+    const opened = location.hash
     hash()
+    readDrafts()
+      .then((drafts) => {
+        const result = resolveDrafts(opened, drafts.current, drafts.previous)
+        // An edit made while storage was loading wins. Keep the draft available.
+        if (result.open && working.current) {
+          keepPrevious(setAside(result.open, result.previous))
+          return
+        }
+        aside.current = result.previous
+        setPrevious(result.previous)
+        if (result.open) {
+          working.current = true
+          show(result.open)
+        } else if (drafts.current) {
+          keepPrevious(result.previous)
+          if (!working.current) keep()
+        }
+      })
+      .catch(() => {})
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (!document.querySelector('dialog[open]') && !document.querySelector('.full')) {
@@ -632,6 +677,26 @@ function App() {
                 <ArrowLeft />
                 Accessories
               </button>
+            )}
+            {!extra && previous.length > 0 && (
+              <div className="unfinished">
+                <span>
+                  {previous.length > 1
+                    ? 'You have ' + previous.length + ' unfinished designs.'
+                    : 'You have an unfinished design.'}
+                </span>
+                <button
+                  className="outline"
+                  onClick={() => {
+                    apply(previous[0].design, previous[0])
+                    keepPrevious(previous.slice(1))
+                    go('Perspective')
+                  }}
+                >
+                  Reopen your last design
+                </button>
+                <button onClick={() => keepPrevious(previous.slice(1))}>Dismiss</button>
+              </div>
             )}
             <div className="between heading">
               <h1>{styleName(d)}</h1>

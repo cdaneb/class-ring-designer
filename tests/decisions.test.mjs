@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, normalize, selectStone } from '../src/catalog.ts'
+import { initial, normalize, selectStone, serialize } from '../src/catalog.ts'
 import { getStone } from '../src/stones.ts'
 import { emptyEngraving } from '../src/personalization.ts'
 import { stoneChange, stoneChangeLabel } from '../src/stonePrices.ts'
+import { resolveDrafts } from '../src/drafts.ts'
 import { emptyHistory, record, step } from '../src/history.ts'
 
 const to = (d, id) => selectStone(d, getStone(id))
@@ -80,4 +81,20 @@ test('History ignores repeats, stops at 50 steps and does nothing when empty', (
       i,
     )
   assert.equal(h.past.length, 50)
+})
+
+test('Links never replace unfinished work and matching links restore it', () => {
+  const mine = { design: { ...initial, fitNote: '9 left' }, savedId: 'a' }
+  const other = { design: { ...initial, karat: 18 } }
+  assert.deepEqual(resolveDrafts('', mine, []), { open: mine, previous: [] })
+  assert.deepEqual(resolveDrafts('#broken', mine, []), { open: mine, previous: [] })
+  assert.deepEqual(resolveDrafts(serialize(initial), mine, [other]), { open: mine, previous: [other] })
+  assert.deepEqual(resolveDrafts(serialize(other.design), mine, [other]), { previous: [mine, other] })
+  assert.deepEqual(resolveDrafts(serialize(other.design), undefined, []), { previous: [] })
+  assert.deepEqual(resolveDrafts(serialize(other.design), mine, [{ ...mine }]), { previous: [mine] })
+  const many = [1, 2, 3, 4, 5].map((n) => ({ design: { ...initial, fitNote: String(n) } }))
+  assert.deepEqual(resolveDrafts(serialize(other.design), mine, many).previous, [
+    mine,
+    ...many.slice(0, 4),
+  ])
 })

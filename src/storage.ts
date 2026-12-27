@@ -6,7 +6,10 @@ export type Saved = { id: string; name: string; design: Design; total: number | 
 // Public link metadata and private content are separate so reopening old
 // rows and sharing new designs use the same canonical parser.
 type RingFields = { fitNote?: string; engraving?: Engraving; artwork?: Artwork }
-type PrivateFields = RingFields & { rings?: RingFields[]; gifts?: Pick<Gift, 'photo' | 'initials'>[] }
+export type PrivateFields = RingFields & {
+  rings?: RingFields[]
+  gifts?: Pick<Gift, 'photo' | 'initials'>[]
+}
 function ringFields({ engraving, artwork, fitNote }: Design): RingFields {
   return { engraving, artwork, fitNote }
 }

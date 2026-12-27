@@ -1,0 +1,180 @@
+// Run against the production build on a local preview server. Each check uses
+// its own browser context, so stored drafts never leak between checks.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+
+const url = process.env.BASE_URL ?? 'http://127.0.0.1:4175/'
+const only = process.env.ONLY
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const button = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' })
+const link18 = '#v2/gold/large/18/yellow/dark/onyx/smooth/closed/smooth/catalog'
+const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+
+async function price(p, amount) {
+  await p.locator('.price strong').getByText(amount, { exact: true }).waitFor()
+}
+async function openInside(p) {
+  if (!(await p.locator('.inside-controls').evaluate((e) => e.open)))
+    await p.locator('.inside-controls summary').click()
+}
+async function openFit(p) {
+  if (!(await p.locator('.construction').evaluate((e) => e.open)))
+    await p.locator('.construction summary').click()
+}
+const line = (p) => p.getByLabel('First line', { exact: true })
+const note = (p) => p.getByLabel('Finger size note')
+async function writePrivate(p) {
+  await openInside(p)
+  await button(p, 'Block').click()
+  await line(p).fill('TEST LINE')
+  await openFit(p)
+  await note(p).fill('9 left')
+}
+async function checkPrivate(p) {
+  await p.locator('.inside-controls').waitFor()
+  await openFit(p)
+  await p.waitForFunction(
+    () => document.querySelector('[aria-label="Finger size note"]').value === '9 left',
+  )
+  await openInside(p)
+  assert.equal(await line(p).inputValue(), 'TEST LINE')
+  assert.ok(!/TEST|9%20left|9 left/.test(p.url()), 'Private text must stay out of the URL')
+}
+const stored = (p) => p.waitForTimeout(600)
+
+const checks = {
+  async 'refresh keeps private text'(p) {
+    await p.goto(url)
+    await writePrivate(p)
+    await stored(p)
+    await p.reload()
+    await checkPrivate(p)
+  },
+  async 'opening the site without a link restores the draft'(p) {
+    await p.goto(url)
+    await writePrivate(p)
+    await stored(p)
+    await p.goto('about:blank')
+    await p.goto(url)
+    await checkPrivate(p)
+  },
+  async 'a quick refresh keeps the last edit'(p) {
+    await p.goto(url)
+    await writePrivate(p)
+    await stored(p)
+    await button(p, '18K').click()
+    await p.waitForTimeout(100)
+    await p.reload()
+    await price(p, '$4,495')
+    await checkPrivate(p)
+  },
+  async 'a shared link keeps the old draft available'(p) {
+    await p.goto(url)
+    await writePrivate(p)
+    await stored(p)
+    await p.goto('about:blank')
+    await p.goto(url + link18)
+    await price(p, '$4,495')
+    const reopen = button(p, 'Reopen your last design')
+    await reopen.waitFor()
+    await button(p, '10K').click()
+    await stored(p)
+    await p.reload()
+    await price(p, '$2,195')
+    await reopen.click()
+    await price(p, '$3,490')
+    await checkPrivate(p)
+    assert.equal(await reopen.count(), 0)
+  },
+  async 'a second link does not lose earlier work'(p) {
+    await p.goto(url)
+    await writePrivate(p)
+    await stored(p)
+    await p.goto('about:blank')
+    await p.goto(url + link18)
+    await button(p, '10K').click()
+    await stored(p)
+    // Follow another design link inside the open tab.
+    await p.evaluate(
+      (hash) => (location.hash = hash),
+      link18.replace('/18/', '/14/').replace('dark', 'medium'),
+    )
+    await price(p, '$3,490')
+    await button(p, 'Reopen your last design').click()
+    await price(p, '$2,195')
+    await button(p, 'Reopen your last design').click()
+    await price(p, '$3,490')
+    await checkPrivate(p)
+  },
+  async 'reset forgets the draft'(p) {
+    await p.goto(url)
+    await writePrivate(p)
+    await stored(p)
+    await button(p, 'Reset').click()
+    await stored(p)
+    await p.reload()
+    await price(p, '$3,490')
+    await stored(p)
+    await openInside(p)
+    assert.equal(await line(p).count(), 0)
+    assert.equal(await button(p, 'Reopen your last design').count(), 0)
+  },
+  async 'an untouched link creates no draft'(p) {
+    await p.goto(url + link18)
+    await price(p, '$4,495')
+    await stored(p)
+    await p.goto('about:blank')
+    await p.goto(url)
+    await stored(p)
+    await price(p, '$3,490')
+  },
+  async 'blocked storage still allows editing'(p) {
+    await p.addInitScript(() => {
+      IDBFactory.prototype.open = () => {
+        throw new DOMException('Blocked', 'SecurityError')
+      }
+    })
+    await p.goto(url)
+    await button(p, '18K').click()
+    await price(p, '$4,495')
+    await stored(p)
+  },
+}
+
+// Independent contexts can run together. Keep the count low because each
+// page renders in software.
+const queue = Object.entries(checks).filter(([name]) => !only || name.includes(only))
+const failures = []
+async function work() {
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const [name, check] = next
+    const context = await browser.newContext({
+      viewport: { width: 1366, height: 800 },
+      reducedMotion: 'reduce',
+    })
+    // Only checks marked 3D need the renderer. The rest run without WebGL 2.
+    if (!name.includes('3D'))
+      await context.addInitScript(() => {
+        const original = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+          return type === 'webgl2' ? null : original.call(this, type, ...args)
+        }
+      })
+    const p = await context.newPage()
+    p.setDefaultTimeout(12000)
+    const errors = []
+    p.on('pageerror', (e) => errors.push(e.message))
+    try {
+      await check(p, context)
+      assert.deepEqual(errors, [])
+      console.log('passed: ' + name)
+    } catch (e) {
+      failures.push(name)
+      console.log('FAILED: ' + name + '\n' + String(e.stack).split('\n').slice(0, 9).join('\n'))
+    }
+    await context.close()
+  }
+}
+await Promise.all([work(), work(), work()])
+await browser.close()
+if (failures.length) process.exit(1)

@@ -324,6 +324,25 @@ aside {
   padding: clamp(25px, 4.6vh, 60px) var(--edge) 28px;
   scrollbar-width: thin;
 }
+.unfinished {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: #fcf8ef;
+  border: 1px solid #dccaa8;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.unfinished span {
+  flex: 1 0 100%;
+}
+.unfinished button {
+  font-size: 13px;
+  min-height: 44px;
+}
 .heading {
   gap: 9px;
 }
