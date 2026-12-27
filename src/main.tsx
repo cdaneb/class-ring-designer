@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMobileViewport } from './useMobileViewport'
+import { useBackLayers } from './useBackLayers'
 import poster from './starting-ring.webp'
 import { createRoot } from 'react-dom/client'
 import {
@@ -184,9 +185,23 @@ function App() {
     timer.current = window.setTimeout(() => setStatus(''), 3300)
   }
   const [includeInitials, setIncludeInitials] = useState(false)
+  const close = () => setPanel(undefined)
+  // Close the panel in front. Shared by the Back button and Escape.
+  function closeTop() {
+    if (panel) close()
+    else if (full) setFull(false)
+    else if (picking) setPicking(false)
+    else if (extra) editRing()
+    else if (edit) selectGift()
+    else if (shopping) shop(false)
+  }
+  const dismiss = useRef(closeTop)
+  dismiss.current = closeTop
+  useBackLayers([panel, full, picking, extra ?? edit, shopping].filter(Boolean).length, closeTop, () =>
+    serialize(latest.current.design),
+  )
   const personal = hasInitials(preview) || preview.rings?.some(({ item }) => hasInitials(item))
   const link = location.href.split('#')[0] + serialize(preview, includeInitials)
-  const close = () => setPanel(undefined)
   function go(view: Shot, inscription?: boolean) {
     api.current?.go(view, inscription)
     setShot(view)
@@ -196,7 +211,7 @@ function App() {
     setCurrent(next)
     latest.current = next
     try {
-      history.replaceState(null, '', serialize(next.design))
+      history.replaceState(history.state, '', serialize(next.design))
     } catch {
       /* Embedded previews may block history. */
     }
@@ -218,9 +233,9 @@ function App() {
     keep(next)
   }
   function travel(redo: boolean) {
-    const { history, to } = step(edits.current, current, redo)
+    const { history: edited, to } = step(edits.current, current, redo)
     if (!to) return
-    edits.current = history
+    edits.current = edited
     if (to.design.cluster || to.design.panel || to.design.family !== d.family) setPicking(false)
     show(to)
     keep(to)
@@ -330,6 +345,8 @@ function App() {
       .then(setSaved)
       .catch(() => setUnavailable(true))
     const hash = () => {
+      // Stepping through panels keeps the current design in the URL.
+      if (location.hash === serialize(latest.current.design)) return
       const value = parseDesign(location.hash)
       if (value) {
         if (working.current) {
@@ -342,6 +359,8 @@ function App() {
         setShopping(false)
         setExtra(undefined)
         setBox(false)
+        setFull(false)
+        setPanel(undefined)
         setShot('Perspective')
         api.current?.go('Perspective')
         latest.current = { design: value }
@@ -370,21 +389,8 @@ function App() {
       })
       .catch(() => {})
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (!document.querySelector('dialog[open]') && !document.querySelector('.full')) {
-          setPicking(false)
-          if (document.querySelector('.gift-editor')) {
-            setEdit(undefined)
-            setBox(false)
-            setShot('Perspective')
-          } else if (document.querySelector('.extra-ring:not([hidden])')) {
-            setExtra(undefined)
-            api.current?.go('Perspective')
-            setShot('Perspective')
-          } else if (!document.querySelector('.extra-ring')) setShopping(false)
-        }
-        setFull(false)
-      }
+      // Dialogs handle their own Escape key.
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) dismiss.current()
     }
     window.addEventListener('hashchange', hash)
     window.addEventListener('keydown', esc)

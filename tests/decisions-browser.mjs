@@ -1,11 +1,15 @@
 // Run against the production build on a local preview server. Each check uses
 // its own browser context, so stored drafts never leak between checks.
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 
 const url = process.env.BASE_URL ?? 'http://127.0.0.1:4175/'
 const only = process.env.ONLY
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+// Safari handles history and storage differently, so run ENGINE=webkit as well.
+const browser =
+  process.env.ENGINE === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const button = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' })
 const link18 = '#v2/gold/large/18/yellow/dark/onyx/smooth/closed/smooth/catalog'
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
@@ -128,6 +132,99 @@ const checks = {
     await stored(p)
     await price(p, '$3,490')
   },
+  async 'Back closes one layer at a time'(p) {
+    await p.goto(url)
+    const picker = p.locator('.picker')
+    await p.locator('.stone-controls .browse').click()
+    await picker.waitFor()
+    await p.goBack()
+    await picker.waitFor({ state: 'detached' })
+    await button(p, 'Share').click()
+    await p.goBack()
+    await p.getByRole('dialog').waitFor({ state: 'detached' })
+    await button(p, 'Full screen').click()
+    await p.goBack()
+    await button(p, 'Full screen').waitFor()
+    await button(p, 'Accessories').click()
+    await p.locator('[data-kind="pendant"]').click()
+    await button(p, 'Add to estimate').waitFor()
+    await p.goBack()
+    await p.locator('[data-kind="pendant"]').waitFor()
+    assert.equal(await button(p, 'Add to estimate').count(), 0)
+    await p.goBack()
+    await p.locator('.config').waitFor()
+    await price(p, '$3,490')
+    assert.ok(p.url().startsWith(url))
+  },
+  async 'Back keeps the change, private text and undo'(p) {
+    await p.goto(url)
+    await openInside(p)
+    await button(p, 'Block').click()
+    await line(p).fill('KEEP')
+    await p.locator('.stone-controls .browse').click()
+    await p.locator('[data-stone="amethyst-light"]').click()
+    await p.goBack()
+    await p.locator('.picker').waitFor({ state: 'detached' })
+    await p.waitForTimeout(100)
+    await price(p, '$3,150')
+    await openInside(p)
+    assert.equal(await line(p).inputValue(), 'KEEP')
+    assert.ok(p.url().includes('amethyst-light') && !p.url().includes('KEEP'))
+    await button(p, 'Undo design change').click()
+    await price(p, '$3,490')
+    assert.equal(await line(p).inputValue(), 'KEEP')
+  },
+  async 'closing normally leaves no extra Back step'(p) {
+    await p.goto('about:blank')
+    await p.goto(url)
+    for (let i = 0; i < 3; i++) {
+      await p.locator('.stone-controls .browse').click()
+      await p.locator('.done').click()
+      // Open the next panel before the browser finishes stepping back.
+      await button(p, 'Share').click()
+      await p.keyboard.press('Escape')
+      await p.getByRole('dialog').waitFor({ state: 'detached' })
+    }
+    await button(p, 'Accessories').click()
+    await p.locator('[data-kind="pendant"]').click()
+    await button(p, 'Accessories').last().click()
+    await p.waitForTimeout(200)
+    if (await p.locator('.gifts-list').count()) await button(p, 'Ring details').click()
+    await p.locator('.config').waitFor()
+    await p.waitForTimeout(200)
+    await p.goBack()
+    assert.equal(p.url(), 'about:blank')
+  },
+  async 'an outside link still opens over a panel'(p) {
+    await p.goto(url)
+    await p.locator('.stone-controls .browse').click()
+    await p.evaluate((hash) => (location.hash = hash), link18)
+    await price(p, '$4,495')
+    await p.locator('.picker').waitFor({ state: 'detached' })
+    await p.waitForTimeout(200)
+    await price(p, '$4,495')
+    assert.ok(p.url().endsWith(link18))
+  },
+  async 'Back after a refresh inside a panel is harmless'(p) {
+    await p.goto(url)
+    await writePrivate(p)
+    await button(p, 'Share').click()
+    await stored(p)
+    await p.reload()
+    await checkPrivate(p)
+    await p.goBack()
+    await p.waitForTimeout(200)
+    await checkPrivate(p)
+  },
+  async 'Escape closes one layer at a time'(p) {
+    await p.goto(url)
+    await button(p, 'Accessories').click()
+    await p.locator('[data-kind="pendant"]').click()
+    await p.keyboard.press('Escape')
+    await p.locator('[data-kind="pendant"]').waitFor()
+    await p.keyboard.press('Escape')
+    await p.locator('.config').waitFor()
+  },
   async '3D messages leave controls clear'(p) {
     await p.goto(url)
     await p.locator('.thumbs img').last().waitFor()
@@ -190,7 +287,7 @@ const checks = {
 
 // Independent contexts can run together. Keep the count low because each
 // page renders in software.
-const queue = Object.entries(checks).filter(([name]) => !only || name.includes(only))
+const queue = Object.entries(checks).filter(([name]) => !only || new RegExp(only).test(name))
 const failures = []
 async function work() {
   for (let next = queue.shift(); next; next = queue.shift()) {
