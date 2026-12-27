@@ -48,6 +48,7 @@ import {
   type Design,
 } from './catalog'
 import { library, type Saved } from './storage'
+import { emptyHistory, record, step, type Snapshot } from './history'
 import type { createViewer } from './model/viewer'
 import { views, lighting, type Shot, type Light } from './viewOptions'
 import { getStone } from './stones'
@@ -111,26 +112,15 @@ function Dialog({ title, close, children }: { title: string; close: () => void; 
     </dialog>
   )
 }
-function differentPrivateFields(a: Design, b?: Design): boolean {
-  return (
-    !b ||
-    a.fitNote !== b.fitNote ||
-    a.artwork !== b.artwork ||
-    a.engraving?.image !== b.engraving?.image ||
-    a.engraving?.line1 !== b.engraving?.line1 ||
-    a.engraving?.line2 !== b.engraving?.line2 ||
-    !!a.gifts?.some(
-      (g, i) => g.initials !== b.gifts?.[i]?.initials || g.photo !== b.gifts?.[i]?.photo,
-    ) ||
-    !!a.rings?.some(({ item }, i) => differentPrivateFields(item, b.rings?.[i]?.item))
-  )
-}
 function hasInitials(d: Design) {
   return !!(d.inlay?.initials || d.panel?.initials?.replaceAll('_', ''))
 }
 function App() {
   useMobileViewport()
-  const [master, setDesign] = useState(() => parseDesign(location.hash) ?? initial)
+  const [current, setCurrent] = useState<Snapshot>(() => ({
+    design: parseDesign(location.hash) ?? initial,
+  }))
+  const master = current.design
   const [picking, setPicking] = useState(false)
   const [shopping, setShopping] = useState(false)
   const [edit, setEdit] = useState<Editor>()
@@ -195,31 +185,26 @@ function App() {
     api.current?.go(view, inscription)
     setShot(view)
   }
-  const past = useRef<Design[]>([]),
-    future = useRef<Design[]>([])
-  function apply(next: Design, record = true) {
-    if (
-      record &&
-      (serialize(master, true) !== serialize(next, true) || differentPrivateFields(master, next))
-    ) {
-      past.current = [...past.current.slice(-49), master]
-      future.current = []
-    }
-    setDesign(next)
+  const edits = useRef(emptyHistory())
+  function show(next: Snapshot) {
+    setCurrent(next)
     try {
-      history.replaceState(null, '', serialize(next))
+      history.replaceState(null, '', serialize(next.design))
     } catch {
       /* Embedded previews may block history. */
     }
   }
-  function step(redo: boolean) {
-    const from = redo ? future : past
-    const to = redo ? past : future
-    const value = from.current.pop()
-    if (!value) return
-    to.current.push(d)
-    if (value.cluster || value.panel || value.family !== d.family) setPicking(false)
-    apply(value, false)
+  function apply(design: Design, { savedId }: { savedId?: string } = current) {
+    const next = { design, savedId }
+    edits.current = record(edits.current, current, next, Date.now())
+    show(next)
+  }
+  function travel(redo: boolean) {
+    const { history, to } = step(edits.current, current, redo)
+    if (!to) return
+    edits.current = history
+    if (to.design.cluster || to.design.panel || to.design.family !== d.family) setPicking(false)
+    show(to)
     setStatus('')
   }
   function change(patch: Partial<Design>) {
@@ -277,7 +262,7 @@ function App() {
       return
     }
     shop(false)
-    apply(initial)
+    apply(initial, {})
     go('Perspective')
     setLight('Studio')
     setStatus('')
@@ -327,8 +312,7 @@ function App() {
     const hash = () => {
       const value = parseDesign(location.hash)
       if (value) {
-        past.current = []
-        future.current = []
+        edits.current = emptyHistory()
         setPicking(false)
         setEdit(undefined)
         setShopping(false)
@@ -336,7 +320,7 @@ function App() {
         setBox(false)
         setShot('Perspective')
         api.current?.go('Perspective')
-        setDesign(value)
+        setCurrent({ design: value })
       } else if (location.hash) message('This design link is invalid.')
     }
     hash()
@@ -521,23 +505,23 @@ function App() {
               </select>
             </label>
             <div className="row">
-              {!draft && (past.current.length > 0 || future.current.length > 0) && (
+              {!draft && (edits.current.past.length > 0 || edits.current.future.length > 0) && (
                 <div className="history">
                   <button
                     className="icon-btn"
-                    disabled={!past.current.length}
+                    disabled={!edits.current.past.length}
                     title="Undo design change"
                     aria-label="Undo design change"
-                    onClick={() => step(false)}
+                    onClick={() => travel(false)}
                   >
                     <Undo2 />
                   </button>
                   <button
                     className="icon-btn"
-                    disabled={!future.current.length}
+                    disabled={!edits.current.future.length}
                     title="Redo design change"
                     aria-label="Redo design change"
-                    onClick={() => step(true)}
+                    onClick={() => travel(true)}
                   >
                     <Redo2 />
                   </button>
@@ -971,7 +955,7 @@ function App() {
                 className="open"
                 onClick={() => {
                   shop(false)
-                  apply(s.design)
+                  apply(s.design, {})
                   go('Perspective')
                   close()
                 }}
