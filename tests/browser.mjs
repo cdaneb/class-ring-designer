@@ -236,6 +236,10 @@ try {
   assert.ok(!page.url().includes('ABC'))
   await page.reload()
   await checkPrice(page, '$3,942')
+  // The link restores the price first. Private initials follow from the stored draft.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('input')].some((i) => i.value === 'ABC'),
+  )
   assert.equal(await page.getByLabel('Initials').inputValue(), 'ABC')
   assert.ok(!page.url().includes('ABC'))
   console.log('Metal panels, per-letter charges and private link totals passed')
