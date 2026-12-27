@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { initial, normalize, selectStone, serialize } from '../src/catalog.ts'
-import { getStone } from '../src/stones.ts'
+import { getStone, stones } from '../src/stones.ts'
+import { hardness, guide } from '../src/guide.ts'
 import { emptyEngraving } from '../src/personalization.ts'
 import { stoneChange, stoneChangeLabel } from '../src/stonePrices.ts'
 import { openDrafts, store, release } from '../src/drafts.ts'
@@ -125,4 +126,58 @@ test('Only the five newest unfinished designs are kept', () => {
     d.previous.map((i) => i.design.fitNote),
     ['n6', 'n5', 'n4', 'n3', 'n2'],
   )
+})
+
+// Independent transcription of the MH values printed on page 9.
+const rated = {
+  onyx: '6.5–7',
+  'amethyst-light': '7',
+  'amethyst-medium': '7',
+  'amethyst-dark': '7',
+  'citrine-light': '7',
+  'citrine-medium': '7',
+  'citrine-dark': '7',
+  'blue-topaz-light': '8',
+  'blue-topaz-medium': '8',
+  'blue-topaz-dark': '8',
+  'aquamarine-light': '7.5–8',
+  'aquamarine-dark': '7.5–8',
+  tanzanite: '6.5–7',
+  'garnet-rhodalite': '7–7.5',
+  'garnet-mozambique': '7–7.5',
+  opal: '5–6.5',
+  'pink-tourmaline': '7–7.5',
+  'green-tourmaline': '7–7.5',
+  'blue-sapphire': '9',
+  peridot: '6.5–7',
+  ruby: '9',
+  'smokey-quartz': '7',
+  'black-star-sapphire': '9',
+  emerald: '7.5–8',
+}
+test('Hardness follows page 9 and the page 7 synthetic range', () => {
+  for (const [id, value] of Object.entries(rated)) assert.deepEqual(hardness(id), { value, page: 9 }, id)
+  assert.deepEqual(
+    stones
+      .filter((s) => s.family === 'Genuine')
+      .map((s) => s.id)
+      .sort(),
+    Object.keys(rated).sort(),
+  )
+  assert.deepEqual(hardness('sim-ruby'), { value: '7–8', page: 7 })
+  assert.deepEqual(hardness('star-sapphire'), { value: '7–8', page: 7 })
+  for (const id of ['pearl', 'granite-natural', 'cz-white']) assert.equal(hardness(id), null)
+})
+test('Guidance states the catalog deadlines, limits and fees', () => {
+  const text = JSON.stringify(guide)
+  for (const fact of [
+    'February 2027',
+    '30 calendar days',
+    '$150',
+    '1/3 carat',
+    '$335',
+    'December 31, 2043',
+  ])
+    assert.ok(text.includes(fact), fact)
+  assert.ok(guide.every((g) => g.page && g.items.length))
 })

@@ -69,11 +69,12 @@ import {
 import { giftNames } from './gifts'
 import { Dialog, IconButton } from './Dialog'
 import { LibraryDialog } from './LibraryDialog'
+import { GuideDialog } from './GuideDialog'
 import './decisions.css'
 import './mobile.css'
 const giftViews = ['Overview', 'Front', 'Right', 'Left', 'Back', 'Detail']
 
-type Panel = 'price' | 'save' | 'library' | 'share'
+type Panel = 'price' | 'save' | 'library' | 'share' | 'guide'
 function hasInitials(d: Design) {
   return !!(d.inlay?.initials || d.panel?.initials?.replaceAll('_', ''))
 }
@@ -753,7 +754,8 @@ function App() {
               {measurements[d.size]} mm
             </div>
             <p className="independent">
-              Independent preview and price estimate. Order through Herff Jones.
+              <span>Independent preview and price estimate. Order through Herff Jones.</span>{' '}
+              <button onClick={() => setPanel('guide')}>Catalog guide</button>
             </p>
             {extra && (
               <div className="gift-editor accents">
@@ -971,6 +973,7 @@ function App() {
           </button>
         </Dialog>
       )}
+      {panel === 'guide' && <GuideDialog close={close} />}
       {panel === 'save' && (
         <Dialog title="Save design" close={close}>
           {unavailable ? (

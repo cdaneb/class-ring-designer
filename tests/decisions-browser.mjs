@@ -440,6 +440,31 @@ const checks = {
     await p.keyboard.press('Escape')
     await p.locator('.config').waitFor()
   },
+  async 'the catalog guide opens by keyboard and closes with Back'(p) {
+    await p.goto(url)
+    await p.setViewportSize({ width: 320, height: 568 })
+    await button(p, 'Catalog guide').focus()
+    await p.keyboard.press('Enter')
+    await dialog(p).getByText('401.213.9930').waitFor()
+    assert.ok(await dialog(p).evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
+    await p.goBack()
+    await dialog(p).waitFor({ state: 'detached' })
+  },
+  async 'hardness follows the selected stone'(p) {
+    await p.goto(url)
+    await p.getByText('Mohs hardness 6.5–7 · p. 9').waitFor()
+    for (const [id, text] of [
+      ['sim-ruby', 'Synthetics are generally 7–8 · p. 7'],
+      ['pearl', 'Hardness not listed in the catalog'],
+    ]) {
+      await p.locator('.stone-controls .browse').click()
+      await p.locator('[data-stone="' + id + '"]').click()
+      await p.locator('.done').click()
+      await p.getByText(text).waitFor()
+    }
+    await button(p, 'Metal top').click()
+    assert.equal(await p.getByText(/hardness/i).count(), 0)
+  },
   async 'the independent notice is visible without opening anything'(p) {
     await p.goto(url)
     const notice = p.getByText('Independent preview and price estimate. Order through Herff Jones.')

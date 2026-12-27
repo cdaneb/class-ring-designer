@@ -37,3 +37,45 @@ form .primary {
 form .outline {
   margin-top: 10px;
 }
+.independent button {
+  font-size: 12px;
+  font-weight: 650;
+  color: #77613d;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guide section section {
+  padding: 0;
+  margin-top: 20px;
+}
+dialog h3 {
+  font-size: 15px;
+  margin: 0;
+}
+dialog h3 small {
+  font-size: 12px;
+  font-weight: 500;
+  color: #686a66;
+}
+dialog ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+dialog li + li {
+  margin-top: 5px;
+}
+dialog a {
+  color: #77613d;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .independent button {
+    min-height: 44px;
+  }
+  dialog li a {
+    display: inline-block;
+    padding: 12px 0;
+  }
+}

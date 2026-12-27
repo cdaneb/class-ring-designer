@@ -23,6 +23,7 @@ import {
   type Stone,
   type Cut,
 } from './stones'
+import { hardnessNote } from './guide'
 import { stoneChange, stoneChangeLabel } from './stonePrices'
 import atlas from './stone-swatches.webp'
 import defaultSwatches from './onyx-swatches.webp'
@@ -117,6 +118,7 @@ export function StoneControls({ d, change, browse }: Controls & { browse: () => 
         <ChevronDown size={14} />
       </button>
       <CutGrid d={d} change={change} />
+      <p>{hardnessNote(d.stone)}</p>
       {d.family === 'battle' && (
         <p>Ultrium · closed back. Plain birthstones are shown with a smooth top.</p>
       )}

@@ -131,6 +131,28 @@ Money clip $195 sterling. Tie clip $175 sterling or sterling with vermeil. Woode
 
 **Worked accessory estimate.** A Large 14K closed yellow gold ring at $3,490, two Medium white gold pendants at $519 each, two $20 Natural finishes, a $79 keepsake box and a $95 frame give $4,742 before any separately quoted pendant stones or engravings.
 
+## Hardness and ordering guidance · pages 2–4, 7–11 and back cover
+
+`src/guide.ts` summarizes these entries. They were read from the supplied photographs on December 27, 2026.
+
+| Mohs hardness (MH) | Stones | Page |
+|---|---|---:|
+| 9 | Blue sapphire, ruby, black star sapphire | 9 |
+| 8 | Blue topaz | 9 |
+| 7.5–8 | Aquamarine, emerald | 9 |
+| 7–7.5 | Garnet, pink tourmaline, green tourmaline | 9 |
+| 7 | Amethyst, citrine, smokey quartz | 9 |
+| 6.5–7 | Tanzanite, peridot, black onyx | 9 |
+| 5–6.5 | Opal | 9 |
+| Generally 7–8 | Synthetic stones | 7 |
+
+The catalog gives no hardness for the semi-precious, granite or cubic zirconia choices, so the studio says it is not listed.
+
+- Warranty, lifetime resizing, stone breakage and the lost ring plan ($335 once, through December 31, 2043): page 2. Outside repairs void the warranty: page 7.
+- Order-taking location: page 3. Finger sizing advice: page 4.
+- Cadet-supplied stones, including arrival within 30 calendar days of the last day of order-taking in February 2027: page 11. No exact session dates are printed.
+- Contact details: back cover.
+
 ## Confirmation list before releasing estimates
 
 1. The source photos confirm unusual size differences for Lapis Lazuli, Green Tourmaline, Medium 1/5 CT CZ and Miniature metal panels. Preserve printed values unless Herff Jones gives a correction.
