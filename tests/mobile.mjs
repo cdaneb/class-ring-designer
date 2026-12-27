@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { chromium, webkit } from 'playwright'
+import { openStep } from './steps.mjs'
 
 const url = process.env.BASE_URL ?? 'http://127.0.0.1:4175/'
 const portrait = { width: 390, height: 844 }
@@ -201,6 +202,7 @@ for (const engine of [chromium, webkit]) {
     await fit(p)
     await shot('Mobile-Studio')
     if (engine === chromium) await gestures(p)
+    await openStep(p, 'Stone')
     await p.locator('.stone-controls .browse').tap()
     const picker = p.getByRole('searchbox')
     await keyboard(p, picker)
@@ -255,6 +257,7 @@ for (const engine of [chromium, webkit]) {
     }
     await p.setViewportSize(portrait)
     if (engine === chromium) await recover(p)
+    await openStep(p, 'Details')
     await p.locator('.inside-controls summary').tap()
     await tap(p, 'Script')
     await keyboard(p, p.getByLabel('First line', { exact: true }), 'PRIVATE TEXT')

@@ -49,6 +49,7 @@ import type { createViewer } from './model/viewer'
 import { views, lighting, type Shot, type Light } from './viewOptions'
 import { getStone } from './stones'
 import { OptionsPanel } from './OptionsPanel'
+import type { Step } from './ReviewStep'
 import { miniLimit } from './personalization'
 import { StonePicker } from './StonePicker'
 import {
@@ -67,6 +68,7 @@ import { GuideDialog } from './GuideDialog'
 import { Disclaimer, PriceLines } from './PriceLines'
 import { SummaryDialog } from './SummaryDialog'
 import './decisions.css'
+import './steps.css'
 import './mobile.css'
 const giftViews = ['Overview', 'Front', 'Right', 'Left', 'Back', 'Detail']
 
@@ -90,6 +92,9 @@ function App() {
   const [edit, setEdit] = useState<Editor>()
   const [openBox, setBox] = useState(false)
   const [extra, setExtra] = useState<RingEditor>()
+  // The open group of options. This is never part of the design, its link or Back.
+  const [part, setPart] = useState<Step>('ring')
+  const [extraPart, setExtraPart] = useState<Step>('ring')
   const d = extra?.item ?? master
   const draft = extra ?? edit
   const preview = extra ? previewRing(master, extra) : edit ? previewDesign(master, edit) : master
@@ -109,6 +114,7 @@ function App() {
   function editRing(next?: RingEditor) {
     setPicking(false)
     setExtra(next)
+    setExtraPart('ring')
     go('Perspective')
   }
   function shop(open: boolean) {
@@ -265,6 +271,7 @@ function App() {
       return
     }
     shop(false)
+    setPart('ring')
     const next = { design: initial, work: ++works.current }
     edits.current = record(edits.current, current, next, Date.now())
     show(next)
@@ -639,6 +646,8 @@ function App() {
             change={change}
             extra={extra}
             setExtra={setExtra}
+            step={extra ? extraPart : part}
+            setStep={extra ? setExtraPart : setPart}
             hidden={picking || (shopping && !extra)}
             browse={() => setPicking(true)}
             inspect={() => go('Inside', true)}

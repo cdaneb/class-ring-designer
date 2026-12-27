@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 import { estimate, initial, normalize, serialize, startRing } from '../src/catalog.ts'
 import { giftKinds, makeGift } from '../src/gifts.ts'
+import { browse, choose, openStep } from './steps.mjs'
 
 const url = process.env.BASE_URL ?? 'http://127.0.0.1:4175/'
 const only = process.env.ONLY
@@ -20,12 +21,9 @@ async function price(p, amount) {
   await p.locator('.price strong').getByText(amount, { exact: true }).waitFor()
 }
 async function openInside(p) {
+  await openStep(p, 'Details')
   if (!(await p.locator('.inside-controls').evaluate((e) => e.open)))
     await p.locator('.inside-controls summary').click()
-}
-async function openFit(p) {
-  if (!(await p.locator('.construction').evaluate((e) => e.open)))
-    await p.locator('.construction summary').click()
 }
 const line = (p) => p.getByLabel('First line', { exact: true })
 const note = (p) => p.getByLabel('Finger size note')
@@ -33,12 +31,11 @@ async function writePrivate(p) {
   await openInside(p)
   await button(p, 'Block').click()
   await line(p).fill('TEST LINE')
-  await openFit(p)
+  await openStep(p, 'Details')
   await note(p).fill('9 left')
 }
 async function checkPrivate(p) {
-  await p.locator('.inside-controls').waitFor()
-  await openFit(p)
+  await openStep(p, 'Details')
   await p.waitForFunction(
     () => document.querySelector('[aria-label="Finger size note"]').value === '9 left',
   )
@@ -106,16 +103,20 @@ const readableChecks = Object.fromEntries(
         await dialog(p).waitFor({ state: 'detached' })
       }
       await p.goto(url)
+      await check('ring')
       await openInside(p)
-      await openFit(p)
+      await check('details')
+      await openStep(p, 'Review')
+      await check('review')
+      await openStep(p, 'Stone')
       for (const label of ['Special setting', 'Base dividers', 'Using your own stone'])
         await p.locator('.config summary', { hasText: label }).click()
-      await check('main')
+      await check('stone')
       for (const top of ['Cluster', 'Metal top', 'Single stone']) {
-        await button(p, top).click()
+        await choose(p, 'Stone', top)
         await check(top)
       }
-      await p.locator('.stone-controls .browse').click()
+      await browse(p)
       await check('stones')
       await p.locator('.done').click()
       await button(p, 'Accessories').click()
@@ -125,6 +126,7 @@ const readableChecks = Object.fromEntries(
       await button(p, 'Add to estimate').click()
       await check('accessories in the estimate')
       await p.locator('aside button.back').click()
+      await openStep(p, 'Review')
       for (const [open, state] of [
         ['Catalog guide', 'guide'],
         ['Order summary', 'summary'],
@@ -146,7 +148,197 @@ const readableChecks = Object.fromEntries(
     },
   ]),
 )
+// How far each step's first control starts below the top of the panel, and the step's length.
+const layout = (p) =>
+  p.evaluate(() => {
+    const panel = document.querySelector('.config')
+    const open = panel.querySelector('[role=tabpanel]:not([hidden])')
+    const control = [...open.querySelectorAll('button, summary, select, input')].find(
+      (e) => e.getBoundingClientRect().height,
+    )
+    const from = panel.getBoundingClientRect().top
+    return { first: control.getBoundingClientRect().top - from, tall: panel.scrollHeight }
+  })
+const stepNames = ['Ring', 'Stone', 'Details', 'Review']
 const checks = {
+  async 'steps show one group at a time'(p) {
+    await p.goto(url)
+    const tabs = p.getByRole('tablist', { name: 'Ring options' }).getByRole('tab')
+    assert.deepEqual(await tabs.allInnerTexts(), stepNames)
+    const open = async (name) => {
+      assert.equal(await p.locator('[role=tab][aria-selected=true]').innerText(), name)
+      const panel = p.getByRole('tabpanel', { name })
+      await panel.waitFor()
+      assert.equal(await p.getByRole('tabpanel').count(), 1)
+      const tab = p.getByRole('tab', { name })
+      assert.equal(await tab.getAttribute('aria-controls'), await panel.getAttribute('id'))
+      assert.equal(await p.locator('[role=tab][tabindex="0"]').count(), 1)
+    }
+    await open('Ring')
+    assert.equal(await button(p, 'Browse stones').count(), 0)
+    await p.getByRole('tab', { name: 'Ring' }).focus()
+    for (const [key, name] of [
+      ['ArrowRight', 'Stone'],
+      ['End', 'Review'],
+      ['ArrowRight', 'Ring'],
+      ['ArrowLeft', 'Review'],
+      ['Home', 'Ring'],
+    ]) {
+      await p.keyboard.press(key)
+      await open(name)
+      assert.equal(await p.evaluate(() => document.activeElement.textContent), name)
+    }
+    await openStep(p, 'Stone')
+    await button(p, 'Browse stones').waitFor()
+    assert.equal(await button(p, '18K').count(), 0)
+    await openStep(p, 'Details')
+    await note(p).waitFor()
+    await button(p, /^Sculptured/).waitFor()
+  },
+  async 'steps keep private work'(p) {
+    await p.goto(url)
+    await writePrivate(p)
+    const art = await p.evaluate(() => {
+      const c = Object.assign(document.createElement('canvas'), { width: 200, height: 160 })
+      const x = c.getContext('2d')
+      x.font = 'bold 104px Georgia'
+      x.fillText('28', 35, 115)
+      return c.toDataURL('image/png').split(',')[1]
+    })
+    await choose(p, 'Stone', 'Metal top')
+    await button(p, /^Domed gold/).click()
+    await p.getByLabel('Engraving', { exact: true }).selectOption('custom')
+    await p.getByLabel('Upload custom artwork').setInputFiles({
+      name: 'sample.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(art, 'base64'),
+    })
+    const upload = p.locator('.stone-controls .art-upload canvas')
+    // Leaving while the upload is processed must not lose it.
+    await openStep(p, 'Review')
+    for (const name of stepNames) await openStep(p, name)
+    await openStep(p, 'Stone')
+    await upload.waitFor()
+    await checkPrivate(p)
+    await choose(p, 'Ring', '18K')
+    await openStep(p, 'Details')
+    await button(p, 'Undo design change').click()
+    await checkPrivate(p)
+    await openStep(p, 'Stone')
+    await upload.waitFor()
+    assert.ok(p.url().includes('/14/') && !/data:|base64|sample/.test(p.url()))
+  },
+  async 'steps leave Back alone'(p) {
+    await p.goto(url)
+    await openStep(p, 'Details')
+    const before = await p.evaluate(() => history.length)
+    for (const name of ['Review', 'Ring', 'Stone']) await openStep(p, name)
+    assert.equal(await p.evaluate(() => history.length), before)
+    await browse(p)
+    await p.goBack()
+    await p.locator('.picker').waitFor({ state: 'detached' })
+    assert.equal(await p.locator('[role=tab][aria-selected=true]').innerText(), 'Stone')
+    await price(p, '$3,490')
+  },
+  async 'a stone that changes the back says so'(p) {
+    await p.goto(url)
+    await browse(p)
+    await p.locator('[data-stone="amethyst-light"]').click()
+    await p
+      .getByRole('status')
+      .getByText(/requires an open back/)
+      .waitFor()
+    await p.locator('.done').click()
+    await openStep(p, 'Details')
+    assert.equal(await button(p, 'Open').getAttribute('aria-pressed'), 'true')
+    assert.ok(await button(p, 'Closed').isDisabled())
+  },
+  async 'extra rings have no Review and return to the step you left'(p) {
+    await p.goto(url)
+    await openStep(p, 'Details')
+    await button(p, 'Accessories').click()
+    await button(p, /^Miniature ring/).click()
+    const tabs = p.getByRole('tab')
+    assert.deepEqual(await tabs.allInnerTexts(), ['Ring', 'Stone', 'Details'])
+    assert.equal(await tabs.first().getAttribute('aria-selected'), 'true')
+    assert.equal(await p.getByRole('group', { name: 'Ring family' }).count(), 0)
+    await openStep(p, 'Stone')
+    await p.locator('aside button.back').click()
+    await button(p, 'Ring details').click()
+    assert.equal(await p.locator('[role=tab][aria-selected=true]').innerText(), 'Details')
+    await button(p, 'Reset').click()
+    assert.equal(await p.locator('[role=tab][aria-selected=true]').innerText(), 'Ring')
+  },
+  async 'every step starts near the top and stays short'(p) {
+    await p.setViewportSize({ width: 390, height: 844 })
+    await p.goto(url)
+    for (const name of stepNames) {
+      await openStep(p, name)
+      const { first, tall } = await layout(p)
+      assert.ok(first <= 150, name + ' starts at ' + first)
+      assert.ok(tall <= 760, name + ' is ' + tall + ' px')
+    }
+    // Moving on from a scrolled step starts the next one at its top.
+    await openStep(p, 'Stone')
+    await p.locator('.config').evaluate((e) => e.scrollTo(0, 400))
+    await p.getByRole('tab', { name: 'Ring' }).click()
+    assert.equal(await p.locator('.config').evaluate((e) => e.scrollTop), 0)
+  },
+  async 'the sticky tabs never cover the focused control'(p) {
+    await p.setViewportSize({ width: 390, height: 700 })
+    await p.goto(url)
+    for (const name of ['Ring', 'Stone', 'Review']) {
+      await openStep(p, name)
+      await p.locator('.config').evaluate((e) => e.scrollTo(0, e.scrollHeight))
+      const last = p.getByRole('tabpanel', { name }).locator('button, summary').filter({ visible: true })
+      await last.last().focus()
+      for (let i = await last.count(); i > 1; i--) {
+        await p.keyboard.press('Shift+Tab')
+        const covered = await p.evaluate(() => {
+          const top = document.activeElement.getBoundingClientRect().top
+          return top < document.querySelector('.steps').getBoundingClientRect().bottom - 1
+        })
+        assert.ok(!covered, name + ' control ' + i)
+      }
+    }
+  },
+  async 'family and size are visible choices'(p) {
+    await p.goto(url)
+    const family = p.getByRole('group', { name: 'Ring family' })
+    const size = p.getByRole('group', { name: 'Size' })
+    assert.match(await size.innerText(), /12 × 10 mm[^]*10 × 8 mm[^]*7 × 5 mm/)
+    await choose(p, 'Ring', /^White gold/)
+    // Pressing the family already chosen changes nothing.
+    await family.getByRole('button', { name: /^Class ring/ }).click()
+    await price(p, '$3,550')
+    await size.getByRole('button', { name: /^Medium/ }).click()
+    assert.ok(p.url().includes('/medium/'))
+    await family.getByRole('button', { name: /^Battle ring/ }).click()
+    await p.getByText('Ultrium has one finish.').waitFor()
+    assert.equal(await button(p, '18K').count(), 0)
+  },
+  async 'Review lists the choices and what is left to ask'(p) {
+    await p.goto(url + link18.replace('onyx/smooth/closed', 'ruby/faceted/open'))
+    await openStep(p, 'Review')
+    const review = p.getByRole('tabpanel', { name: 'Review' })
+    const text = await review.innerText()
+    assert.match(text, /18K yellow gold/)
+    assert.match(text, /Confirm the price: [^]*Ruby/)
+    for (const [name, step] of [
+      ['Edit ring choices', 'Ring'],
+      ['Edit stone choices', 'Stone'],
+      ['Edit details', 'Details'],
+    ]) {
+      await openStep(p, 'Review')
+      await button(p, name).click()
+      assert.equal(await p.evaluate(() => document.activeElement.textContent), step)
+      await p.getByRole('tabpanel', { name: step }).waitFor()
+    }
+    await choose(p, 'Review', 'Compare designs')
+    await dialog(p)
+      .getByText(/Save a ring/)
+      .waitFor()
+  },
   ...readableChecks,
   async '3D view names are readable'(p) {
     const found = []
@@ -177,7 +369,7 @@ const checks = {
     await p.goto(url)
     await writePrivate(p)
     await stored(p)
-    await button(p, '18K').click()
+    await choose(p, 'Ring', '18K')
     await p.waitForTimeout(100)
     await p.reload()
     await price(p, '$4,495')
@@ -192,7 +384,7 @@ const checks = {
     await price(p, '$4,495')
     const reopen = button(p, 'Reopen your last design')
     await reopen.waitFor()
-    await button(p, '10K').click()
+    await choose(p, 'Ring', '10K')
     await stored(p)
     await p.reload()
     await price(p, '$2,195')
@@ -227,7 +419,7 @@ const checks = {
     await other.goto(url + link18)
     await writePrivate(p)
     await stored(p)
-    await button(other, '10K').click()
+    await choose(other, 'Ring', '10K')
     await price(other, '$2,195')
     await stored(other)
     await p.reload()
@@ -235,10 +427,10 @@ const checks = {
     await other.reload()
     await price(other, '$2,195')
     // Keep alternating. Each tab should still return to its own ring.
-    await button(other, /^White gold/).click()
+    await choose(other, 'Ring', /^White gold/)
     await stored(other)
     await note(p).fill('9 left')
-    await button(p, '18K').click()
+    await choose(p, 'Ring', '18K')
     await stored(p)
     await p.reload()
     await price(p, '$4,495')
@@ -250,7 +442,7 @@ const checks = {
     await p.goto(url)
     const other = await context.newPage()
     await other.goto(url + link18)
-    await button(other, '10K').click()
+    await choose(other, 'Ring', '10K')
     await stored(other)
     await writePrivate(p)
     await stored(p)
@@ -282,7 +474,7 @@ const checks = {
   },
   async 'an undone default ring is not unfinished work'(p) {
     await p.goto(url)
-    await button(p, '18K').click()
+    await choose(p, 'Ring', '18K')
     await button(p, 'Undo design change').click()
     await stored(p)
     await p.goto('about:blank')
@@ -297,7 +489,7 @@ const checks = {
     await stored(p)
     await p.goto('about:blank')
     await p.goto(url + link18)
-    await button(p, '10K').click()
+    await choose(p, 'Ring', '10K')
     await stored(p)
     // Follow another design link inside the open tab.
     await p.evaluate(
@@ -336,7 +528,7 @@ const checks = {
   async 'update replaces one saved design'(p) {
     await p.goto(url)
     await save(p, 'First')
-    await button(p, '18K').click()
+    await choose(p, 'Ring', '18K')
     await save(p, '', 'Update “First”')
     await rows(p, ['First'])
     assert.match(await p.locator('.saved').innerText(), /\$4,495/)
@@ -344,7 +536,7 @@ const checks = {
   async 'save as new keeps the saved original'(p) {
     await p.goto(url)
     await save(p, 'First')
-    await button(p, '18K').click()
+    await choose(p, 'Ring', '18K')
     await save(p, 'Second', 'Save as new')
     await rows(p, ['Second', 'First'])
     await button(p, /^First/).click()
@@ -391,7 +583,7 @@ const checks = {
   },
   async 'undo cannot overwrite the wrong saved design'(p) {
     await p.goto(url)
-    await button(p, '18K').click()
+    await choose(p, 'Ring', '18K')
     await save(p, 'First')
     // An earlier step of the same ring still belongs to its saved copy.
     await button(p, 'Undo design change').click()
@@ -400,7 +592,7 @@ const checks = {
     await button(dialog(p), 'Update “First”').waitFor()
     await button(p, 'Close').click()
     await button(p, 'Reset').click()
-    await button(p, '10K').click()
+    await choose(p, 'Ring', '10K')
     await button(p, 'My designs').click()
     await button(p, /^First/).click()
     await price(p, '$4,495')
@@ -422,7 +614,7 @@ const checks = {
   async 'Back closes one layer at a time'(p) {
     await p.goto(url)
     const picker = p.locator('.picker')
-    await p.locator('.stone-controls .browse').click()
+    await browse(p)
     await picker.waitFor()
     await p.goBack()
     await picker.waitFor({ state: 'detached' })
@@ -448,7 +640,7 @@ const checks = {
     await openInside(p)
     await button(p, 'Block').click()
     await line(p).fill('KEEP')
-    await p.locator('.stone-controls .browse').click()
+    await browse(p)
     await p.locator('[data-stone="amethyst-light"]').click()
     await p.goBack()
     await p.locator('.picker').waitFor({ state: 'detached' })
@@ -465,7 +657,7 @@ const checks = {
     await p.goto('about:blank')
     await p.goto(url)
     for (let i = 0; i < 3; i++) {
-      await p.locator('.stone-controls .browse').click()
+      await browse(p)
       await p.locator('.done').click()
       // Open the next panel before the browser finishes stepping back.
       await button(p, 'Share').click()
@@ -484,7 +676,7 @@ const checks = {
   },
   async 'an outside link still opens over a panel'(p) {
     await p.goto(url)
-    await p.locator('.stone-controls .browse').click()
+    await browse(p)
     await p.evaluate((hash) => (location.hash = hash), link18)
     await price(p, '$4,495')
     await p.locator('.picker').waitFor({ state: 'detached' })
@@ -497,7 +689,7 @@ const checks = {
     await price(p, '$4,495')
     await p.evaluate((hash) => (location.hash = hash), link18.replace('/18/', '/10/'))
     await price(p, '$2,195')
-    await p.locator('.stone-controls .browse').click()
+    await browse(p)
     await p.goBack()
     await p.locator('.picker').waitFor({ state: 'detached' })
     await p.goBack()
@@ -513,7 +705,7 @@ const checks = {
       }
     })
     await p.goto(url)
-    await p.locator('.stone-controls .browse').click()
+    await browse(p)
     await p.locator('.done').click()
     await p.waitForTimeout(300)
     assert.ok(p.url().startsWith(url))
@@ -542,6 +734,7 @@ const checks = {
   async 'the catalog guide opens by keyboard and closes with Back'(p) {
     await p.goto(url)
     await p.setViewportSize({ width: 320, height: 568 })
+    await openStep(p, 'Review')
     await button(p, 'Catalog guide').focus()
     await p.keyboard.press('Enter')
     await dialog(p).getByText('401.213.9930').waitFor()
@@ -551,18 +744,25 @@ const checks = {
   },
   async 'hardness follows the selected stone'(p) {
     await p.goto(url)
-    await p.getByText('Mohs hardness 6.5–7 · p. 9').waitFor()
+    await openStep(p, 'Stone')
+    await p.locator('.stone-controls').getByText('Mohs hardness 6.5–7 · p. 9').waitFor()
     for (const [id, text] of [
       ['sim-ruby', 'Synthetics are generally 7–8 · p. 7'],
       ['pearl', 'Hardness not listed in the catalog'],
     ]) {
-      await p.locator('.stone-controls .browse').click()
+      await browse(p)
       await p.locator('[data-stone="' + id + '"]').click()
       await p.locator('.done').click()
-      await p.getByText(text).waitFor()
+      await p.locator('.stone-controls').getByText(text).waitFor()
     }
-    await button(p, 'Metal top').click()
-    assert.equal(await p.getByText(/hardness/i).count(), 0)
+    await choose(p, 'Stone', 'Metal top')
+    assert.equal(
+      await p
+        .getByText(/hardness/i)
+        .filter({ visible: true })
+        .count(),
+      0,
+    )
   },
   async 'the 3D summary shows the whole order'(p) {
     const order = normalize({
@@ -574,7 +774,7 @@ const checks = {
     await openInside(p)
     await button(p, 'Block').click()
     await line(p).fill('DUTY')
-    await button(p, 'Order summary').click()
+    await choose(p, 'Review', 'Order summary')
     await p.waitForFunction(() => document.querySelectorAll('.summary figure img').length === 5, null, {
       timeout: 30000,
     })
@@ -604,8 +804,10 @@ const checks = {
     await p.goto(url + serialize(normalize({ ...initial, rings })))
     await button(p, 'Accessories').click()
     await p.locator('.gift-row button').first().click()
+    await openStep(p, 'Stone')
     await p.getByLabel('Initials').fill('QZX')
-    await button(p, 'Order summary').click()
+    await button(p, 'View price breakdown').click()
+    await button(dialog(p), 'Order summary').click()
     await p.locator('.summary figure img').first().waitFor({ timeout: 30000 })
     await dialog(p).getByLabel('Include personal details').uncheck()
     await dialog(p).getByText('Images are left out because they show personal details.').waitFor()
@@ -614,7 +816,7 @@ const checks = {
   async 'long summaries print in full'(p) {
     const gifts = [...giftKinds, 'pendant'].map(makeGift)
     await p.goto(url + serialize(normalize({ ...initial, gifts })))
-    await button(p, 'Order summary').click()
+    await choose(p, 'Review', 'Order summary')
     await p.emulateMedia({ media: 'print' })
     const box = await dialog(p).evaluate((d) => ({ s: d.scrollHeight, c: d.clientHeight }))
     assert.ok(box.s <= box.c + 1, JSON.stringify(box))
@@ -636,7 +838,7 @@ const checks = {
   async 'the current design compares with a saved one'(p) {
     await p.goto(url)
     await save(p, 'First')
-    await button(p, '18K').click()
+    await choose(p, 'Ring', '18K')
     await button(p, 'My designs').click()
     assert.ok(await dialog(p).getByLabel('Compare current design').isChecked())
     assert.ok(await button(dialog(p), 'Compare').isDisabled())
@@ -675,7 +877,7 @@ const checks = {
     await save(p, 'A ring with quite a long name')
     await save(p, 'Second', 'Save as new')
     await save(p, 'Third', 'Save as new')
-    await button(p, '10K').click()
+    await choose(p, 'Ring', '10K')
     await p.setViewportSize({ width: 320, height: 568 })
     await button(p, 'My designs').click()
     await dialog(p).getByLabel('Compare A ring').check()
@@ -786,7 +988,7 @@ const checks = {
     ]) {
       await p.setViewportSize({ width, height })
       await button(p, 'Reset').click()
-      await p.locator('.stone-controls .browse').click()
+      await browse(p)
       await p.locator('[data-stone="amethyst-light"]').click()
       await p
         .getByRole('status')
@@ -809,7 +1011,7 @@ const checks = {
       }
     })
     await p.goto(url)
-    await button(p, '18K').click()
+    await choose(p, 'Ring', '18K')
     await price(p, '$4,495')
     await stored(p)
   },
