@@ -15,9 +15,10 @@ This is an independent West Point Class of 2028 design preview and catalog estim
 ## Trace a design change
 
 1. Start with `Design`, `choices`, `initial` and `normalize` in `src/catalog.ts`. Use `selectStone` for stone transitions. Enforce compatibility in the domain layer so restored designs and shared links follow the same rules as the controls. Check that removed options also lose their charges.
-2. Follow `change`, `apply` and `travel` in `src/main.tsx` and the undo rules in `src/history.ts`. Editors live in `StonePicker.tsx`, `TopControls.tsx`, `SettingControls.tsx`, `PersonalizationControls.tsx` and `GiftControls.tsx`. Accessory and additional-ring drafts affect the preview estimate before Add or Update commits them. Back must discard drafts. Additional rings cannot contain nested orders.
-3. For a new field, add it to `describe` and the row order in `src/describe.ts` so the order summary and comparison show it. Also check pricing, URL parsing and serialization, private storage, history comparison, viewer rebuild conditions and swatch generation. Test switching away from the option as well as selecting it.
-4. Keep keyboard and touch alternatives for 3D actions. Check component CSS alongside `src/style.css` and the last-loaded `src/mobile.css`. `useMobileViewport.ts` handles the software keyboard. Keep the active input reachable, and check the price and save controls in both orientations.
+2. Follow `change`, `apply` and `travel` in `src/main.tsx` and the undo rules in `src/history.ts`. `OptionsPanel.tsx` groups the ring controls into steps. Editors live in `StonePicker.tsx`, `TopControls.tsx`, `SettingControls.tsx`, `PersonalizationControls.tsx` and `GiftControls.tsx`. Accessory and additional-ring drafts affect the preview estimate before Add or Update commits them. Back must discard drafts. Additional rings cannot contain nested orders.
+3. For a new field, add it to `describe` and the row order in `src/describe.ts` so the order summary, comparison and Review step show it. `ReviewStep.tsx` lists which rows belong to Ring and Details, and treats every other row as Stone. Also check pricing, URL parsing and serialization, private storage, history comparison, viewer rebuild conditions and swatch generation. Test switching away from the option as well as selecting it.
+4. The open step is screen state in `main.tsx`. Keep it out of the design, URL, saved data and Back history. Every step stays mounted so uploads and open sections survive a change of step. Additional rings have no Review.
+5. Keep keyboard and touch alternatives for 3D actions. Check component CSS alongside `src/style.css` and the last-loaded `src/mobile.css`. `useMobileViewport.ts` handles the software keyboard. Keep the active input reachable, and check the price and save controls in both orientations.
 
 ## Price estimates
 
@@ -54,7 +55,8 @@ Regenerate only affected assets and commit the resulting derivatives. Install Pl
 | Academy contours | Run `node scripts/academy-die.mjs` to generate the Academy PNG, then follow the elevation step below. |
 | Either elevation PNG master | Run `node scripts/mobile-assets.mjs` with `cwebp` installed. It checks lossless WebP pixel parity. Refresh affected gift swatches and the poster. |
 | Logo or browser icons | `node scripts/crest.mjs <crest.jpg>` with the owner's 1206 × 1723 JPEG, which stays out of Git. Every image shows only the 28 and its chain. Add a second path to save a large copy for inspection. |
-| Default ring, framing or lighting | `node scripts/poster.mjs` renders the starting image and the link preview. |
+| Default ring, framing or lighting | `node scripts/poster.mjs` renders the starting image and the link preview. Also refresh the finish pictures. |
+| Finish appearance | `node scripts/finish-swatches.mjs` pictures the four yellow and two white finishes. Keep the order in `FinishTiles.tsx`. |
 
 ## Verify and release
 
@@ -66,7 +68,7 @@ BASE_URL=http://127.0.0.1:4175/ npm run test:browser
 BASE_URL=http://127.0.0.1:4175/ npm run test:mobile
 ```
 
-- `tests/decisions-browser.mjs` runs as part of both commands, in Chromium and WebKit. Use `ONLY=<pattern>` for selected checks and `ENGINE=webkit` for Safari's engine. Name a check with `3D` when it needs the renderer. Those run one at a time because they render in software.
+- `tests/decisions-browser.mjs` runs as part of both commands, in Chromium and WebKit. Use `ONLY=<pattern>` for selected checks and `ENGINE=webkit` for Safari's engine. Use `openStep` and `choose` from `tests/steps.mjs` to reach a control inside a step. Name a check with `3D` when it needs the renderer. Those run one at a time because they render in software.
 - After changing the order summary, print the default ring and an order with many accessories to PDF and inspect every page.
 - For loading, asset or hosting changes run `npm run check:pages` after building. It starts its own nested-path loopback server, checks deferred assets and replays 1,500 visits. Budgets are 3 MB for the site, 1.85 MB raw and 1 MB with text compressed for the initial view. Report local simulations separately from live traffic or physical-device testing.
 - The public project path is `/class-ring-designer/` even though the package is named `class-ring-visualizer`. Keep Vite's relative base and use imported or relative asset URLs. `.github/workflows/pages.yml` publishes only `dist/`. Serving the checkout root exposes the uncompiled `/src/main.tsx` entry and produces a blank page.

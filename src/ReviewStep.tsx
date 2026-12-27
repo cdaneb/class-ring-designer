@@ -52,7 +52,7 @@ export function ReviewStep({ d, edit, itemCount, openShop, openPanel }: Props) {
         <h2>Questions to ask</h2>
         <ul>
           {questions(d).map((q) => (
-            <li key={q}>{q}</li>
+            <li key={q}>{q.replaceAll('p. ', 'p.\u00a0')}</li>
           ))}
         </ul>
       </section>
