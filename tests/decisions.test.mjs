@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { estimate, initial, normalize, selectStone, serialize, startRing } from '../src/catalog.ts'
 import { getStone, stones } from '../src/stones.ts'
-import { describe, describeGift, questions } from '../src/describe.ts'
+import { compareRows, describe, describeGift, questions } from '../src/describe.ts'
 import { makeGift } from '../src/gifts.ts'
 import { plainPanel } from '../src/panels.ts'
 import { hardness, guide } from '../src/guide.ts'
@@ -254,4 +254,46 @@ test('Every unresolved charge becomes a question', () => {
   assert.ok(
     !questions(normalize({ ...initial, family: 'battle' })).some((q) => q.includes('gold prices')),
   )
+})
+
+test('Comparison aligns choices and marks differences', () => {
+  const rows = compareRows([initial, normalize({ ...initial, karat: 18, divider: 'cz' })])
+  const row = (label) => rows.find((r) => r.label === label)
+  assert.deepEqual(row('Metal'), {
+    label: 'Metal',
+    values: ['14K yellow gold', '18K yellow gold'],
+    differs: true,
+  })
+  assert.equal(row('Finish').differs, false)
+  assert.equal(row('Base dividers').values[0], '—')
+  assert.ok(rows.every((r) => r.values.length === 2))
+  assert.equal(row('Extras'), undefined)
+})
+test('Comparison notices accessories that differ only in metal', () => {
+  const pendant = makeGift('pendant')
+  const rows = compareRows([
+    { ...initial, gifts: [pendant] },
+    { ...initial, gifts: [{ ...pendant, metal: 'silver', quantity: 2 }] },
+    { ...initial, rings: [startRing('battle')] },
+  ])
+  const extras = rows.find((r) => r.label === 'Extras')
+  assert.ok(extras.differs)
+  assert.match(extras.values[1], /2 × Pendant.*Sterling silver/)
+  assert.match(extras.values[2], /Battle Ring.*Ultrium/)
+})
+test('Comparison keeps every described choice', () => {
+  const engraving = { ...emptyEngraving(), line1: 'DUTY' }
+  const mount = { style: 'crown', inset: 'diamond', weight: '1-2', grade: 'VS1' }
+  const inlay = { initials: 'A', font: 'block' }
+  const cluster = { code: 'A120D', surround: 'cz', karat: 14, center: 'sim-ruby' }
+  const designs = [
+    { ...initial, engraving, mount, divider: 'cz', fitNote: '9' },
+    { ...initial, inlay },
+    { ...initial, panel: plainPanel('compass') },
+    { ...initial, cluster },
+  ].map(normalize)
+  const labels = compareRows(designs).map((r) => r.label)
+  for (const { label } of designs.flatMap((d) => describe(d, true)))
+    assert.ok(labels.includes(label), label)
+  assert.equal(new Set(labels).size, labels.length)
 })

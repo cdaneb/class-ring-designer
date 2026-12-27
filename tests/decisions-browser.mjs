@@ -522,6 +522,68 @@ const checks = {
     await p.goBack()
     await dialog(p).waitFor({ state: 'detached' })
   },
+  async 'the current design compares with a saved one'(p) {
+    await p.goto(url)
+    await save(p, 'First')
+    await button(p, '18K').click()
+    await button(p, 'My designs').click()
+    assert.ok(await dialog(p).getByLabel('Compare current design').isChecked())
+    assert.ok(await button(dialog(p), 'Compare').isDisabled())
+    await dialog(p).getByLabel('Compare First').check()
+    await button(dialog(p), 'Compare 2').click()
+    const text = () => dialog(p).innerText()
+    await dialog(p).getByText('−$1,005').waitFor()
+    assert.match(await text(), /\$4,495[^]*\$3,490/)
+    assert.match(await text(), /18K yellow gold[^]*14K yellow gold/)
+    assert.doesNotMatch(await text(), /Finish/)
+    await dialog(p).getByLabel('Show all choices').check()
+    assert.match(await text(), /Finish/)
+    await button(dialog(p), 'Open First').click()
+    await dialog(p).waitFor({ state: 'detached' })
+    await price(p, '$3,490')
+    await button(p, 'My designs').click()
+    await dialog(p).getByLabel('Compare First').check()
+    await button(dialog(p), 'Compare 2').click()
+    await dialog(p).getByText('These designs match.').waitFor()
+    await p.goBack()
+    await dialog(p).waitFor({ state: 'detached' })
+  },
+  async 'quotes are not compared as prices'(p) {
+    await p.goto(url)
+    await save(p, 'First')
+    await p.goto(url + link18.replace('onyx/smooth/closed', 'ruby/faceted/open'))
+    await p.reload()
+    await button(p, 'My designs').click()
+    await dialog(p).getByLabel('Compare First').check()
+    await button(dialog(p), 'Compare 2').click()
+    await dialog(p).getByText('Quote required').first().waitFor()
+    assert.doesNotMatch(await dialog(p).innerText(), /[−+]\$/)
+  },
+  async 'three designs fit a phone'(p) {
+    await p.goto(url)
+    await save(p, 'A ring with quite a long name')
+    await save(p, 'Second', 'Save as new')
+    await save(p, 'Third', 'Save as new')
+    await button(p, '10K').click()
+    await p.setViewportSize({ width: 320, height: 568 })
+    await button(p, 'My designs').click()
+    await dialog(p).getByLabel('Compare A ring').check()
+    await dialog(p).getByLabel('Compare Second').check()
+    assert.ok(await dialog(p).getByLabel('Compare Third').isDisabled())
+    await dialog(p).getByText('Compare up to three').waitFor()
+    await button(dialog(p), 'Compare 3').click()
+    await button(dialog(p), 'Open Second').waitFor()
+    const fits = () =>
+      dialog(p).evaluate((d) =>
+        [d, ...d.querySelectorAll('[role=cell], [role=columnheader]')].every(
+          (e) => e.scrollWidth <= e.clientWidth + 1,
+        ),
+      )
+    assert.ok(await fits())
+    await dialog(p).getByLabel('Show all choices').check()
+    assert.ok(await fits())
+    assert.match(await dialog(p).innerText(), /A ring with quite a long name/)
+  },
   async 'the independent notice is visible without opening anything'(p) {
     await p.goto(url)
     const notice = p.getByText('Independent preview and price estimate. Order through Herff Jones.')

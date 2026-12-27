@@ -134,3 +134,50 @@ export function questions(d: Design): string[] {
     list.push('Ask whether gold prices have changed since this estimate (p. 5).')
   return [...new Set(list)]
 }
+
+const order = [
+  'Ring',
+  'Size',
+  'Metal',
+  'Finish',
+  'Metal top',
+  'Cluster',
+  'Center stone',
+  'Hardness',
+  'Back',
+  'Palmside',
+  'Setting',
+  'Base dividers',
+  'Gold inlay',
+  'Inside engraving',
+  'Finger size',
+  'Extras',
+]
+function extrasText(d: Design) {
+  const rings = (d.rings ?? []).map(({ item, quantity }) => ({
+    label: (quantity > 1 ? quantity + ' × ' : '') + styleName(item),
+    value: join(
+      ...describe(item, true)
+        .slice(1)
+        .map((r) => r.value),
+    ),
+  }))
+  return [...(d.gifts ?? []).map((g) => describeGift(g, true)), ...rings]
+    .map((r) => r.label + ' (' + r.value + ')')
+    .join('; ')
+}
+export function compareRows(designs: Design[]) {
+  const columns = designs.map(
+    (d) =>
+      new Map([
+        ...describe(d, true).map((r): [string, string] => [r.label, r.value]),
+        ['Extras', extrasText(d)],
+      ]),
+  )
+  return order
+    .filter((label) => columns.some((c) => c.get(label)))
+    .map((label) => {
+      const values = columns.map((c) => c.get(label) || '—')
+      return { label, values, differs: values.some((v) => v !== values[0]) }
+    })
+}

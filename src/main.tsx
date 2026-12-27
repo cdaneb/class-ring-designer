@@ -68,6 +68,7 @@ import {
 } from './GiftControls'
 import { giftNames } from './gifts'
 import { Dialog, IconButton } from './Dialog'
+import { CompareDialog, type Compared } from './CompareDialog'
 import { LibraryDialog } from './LibraryDialog'
 import { GuideDialog } from './GuideDialog'
 import { Disclaimer, PriceLines } from './PriceLines'
@@ -76,7 +77,7 @@ import './decisions.css'
 import './mobile.css'
 const giftViews = ['Overview', 'Front', 'Right', 'Left', 'Back', 'Detail']
 
-type Panel = 'price' | 'save' | 'library' | 'share' | 'guide' | 'summary'
+type Panel = 'price' | 'save' | 'library' | 'share' | 'guide' | 'summary' | 'compare'
 function hasInitials(d: Design) {
   return !!(d.inlay?.initials || d.panel?.initials?.replaceAll('_', ''))
 }
@@ -144,6 +145,7 @@ function App() {
   const [status, setStatus] = useState('')
   const [unavailable, setUnavailable] = useState(false)
   const [name, setName] = useState('')
+  const [compared, setCompared] = useState<Compared[]>([])
   const canvas = useRef<HTMLCanvasElement>(null)
   const api = useRef<ReturnType<typeof createViewer> | null>(null)
   const timer = useRef(0)
@@ -439,6 +441,12 @@ function App() {
     } catch {
       setUnavailable(true)
     }
+  }
+  function openSaved(s: Saved) {
+    shop(false)
+    open(s.design, s.id)
+    go('Perspective')
+    close()
   }
   const manage = (action: Parameters<typeof library>[0]) =>
     library(action)
@@ -995,11 +1003,16 @@ function App() {
         <LibraryDialog
           saved={saved}
           unavailable={unavailable}
-          open={(s) => {
-            shop(false)
-            open(s.design, s.id)
-            go('Perspective')
-            close()
+          open={openSaved}
+          current={master}
+          compare={(withCurrent, ids) => {
+            // The overview shows an accessory or extra ring while one is being previewed.
+            const image = ready && !lost && !loading && !draft ? (api.current?.overview() ?? '') : ''
+            setCompared([
+              ...(withCurrent ? [{ name: 'Current design', design: master, image }] : []),
+              ...saved.filter((s) => ids.includes(s.id)),
+            ])
+            setPanel('compare')
           }}
           rename={({ id }, name) => manage({ rename: { id, name } })}
           duplicate={(s) =>
@@ -1009,6 +1022,16 @@ function App() {
             if (!confirm('Delete “' + s.name + '”?')) return
             listPrevious(forgetDraft(s.design))
             manage({ remove: s.id })
+          }}
+          close={close}
+        />
+      )}
+      {panel === 'compare' && (
+        <CompareDialog
+          items={compared}
+          open={(id) => {
+            const item = saved.find((s) => s.id === id)
+            if (item) openSaved(item)
           }}
           close={close}
         />
