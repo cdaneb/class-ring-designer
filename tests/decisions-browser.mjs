@@ -225,6 +225,16 @@ const checks = {
     await p.keyboard.press('Escape')
     await p.locator('.config').waitFor()
   },
+  async 'the independent notice is visible without opening anything'(p) {
+    await p.goto(url)
+    const notice = p.getByText('Independent preview and price estimate. Order through Herff Jones.')
+    for (const size of [phone.viewport, { width: 1440, height: 900 }, { width: 320, height: 568 }]) {
+      await p.setViewportSize(size)
+      const r = await notice.boundingBox()
+      const total = await p.locator('.total').boundingBox()
+      assert.ok(r.y >= 0 && r.y + r.height <= total.y, 'Notice hidden at ' + size.width)
+    }
+  },
   async '3D messages leave controls clear'(p) {
     await p.goto(url)
     await p.locator('.thumbs img').last().waitFor()

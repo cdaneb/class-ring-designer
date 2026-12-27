@@ -761,6 +761,9 @@ function App() {
               <i />
               {measurements[d.size]} mm
             </div>
+            <p className="independent">
+              Independent preview and price estimate. Order through Herff Jones.
+            </p>
             {extra && (
               <div className="gift-editor accents">
                 <Quantity

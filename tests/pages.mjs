@@ -16,6 +16,7 @@ const types = {
   '.js': 'text/javascript',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.txt': 'text/plain',
@@ -35,6 +36,16 @@ for (const entry of await readdir('dist', { recursive: true, withFileTypes: true
 assert.ok(files.has(prefix + '.nojekyll'), 'Missing .nojekyll in dist')
 assert.ok(files.has(prefix + 'index.html'))
 assert.ok(files.has(prefix + 'third-party-notices.txt'))
+const preview = files.get(prefix + 'preview.jpg')
+assert.ok(preview, 'Missing link preview image')
+assert.ok(preview.data.length <= 90_000, 'Link preview image is too large')
+assert.ok(
+  files
+    .get(prefix + 'index.html')
+    .data.toString()
+    .includes('content="https://cdaneb.github.io/class-ring-designer/preview.jpg"'),
+  'Messaging apps need the absolute preview image address',
+)
 files.set(prefix, files.get(prefix + 'index.html'))
 const requests = new Set()
 const errors = []
