@@ -598,6 +598,56 @@ const checks = {
     assert.ok(await fits())
     assert.match(await dialog(p).innerText(), /A ring with quite a long name/)
   },
+  async 'crest images are transparent without a white halo'(p) {
+    await p.goto(url)
+    for (const file of ['crest.webp', 'favicon-16.png', 'favicon-32.png', 'favicon-48.png']) {
+      const r = await p.evaluate(async (src) => {
+        const i = new Image()
+        i.src = src
+        await i.decode()
+        const [w, h] = [i.width, i.height]
+        const c = Object.assign(document.createElement('canvas'), { width: w, height: h })
+        const x = c.getContext('2d')
+        x.drawImage(i, 0, 0)
+        const d = x.getImageData(0, 0, w, h).data
+        const at = (px, py) => d[(py * w + px) * 4 + 3]
+        let halo = 0
+        for (let k = 0; k < d.length; k += 4)
+          if (d[k + 3] > 40 && d[k + 3] < 200 && Math.min(d[k], d[k + 1], d[k + 2]) > 200) halo++
+        const bottom = [at(0, h - 1), at(w - 1, h - 1)]
+        return { size: [w, h], bottom, middle: at(w >> 1, h >> 1), halo }
+      }, './' + file)
+      const n = file.match(/\d+/)
+      if (n) assert.deepEqual(r.size, [+n[0], +n[0]], file)
+      assert.deepEqual([r.bottom, r.middle, r.halo], [[0, 0], 255, 0], file)
+    }
+  },
+  async 'the header shows the crest at a readable size'(p) {
+    for (const [width, height, least] of [
+      [1440, 900, 46],
+      [390, 844, 40],
+      [320, 568, 38],
+      [844, 390, 34],
+    ]) {
+      await p.setViewportSize({ width, height })
+      await p.goto(url)
+      await p.waitForFunction(() => document.querySelector('.brand img')?.naturalWidth > 0)
+      const r = await p.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect()
+        const [img, head] = [box('.brand img'), box('header')]
+        return {
+          tall: img.height,
+          ratio: img.width / img.height,
+          inside: img.top >= head.top && img.bottom <= head.bottom,
+          fits: document.documentElement.scrollWidth <= innerWidth,
+          clear: box('.brand').right <= box('nav').left + 1,
+        }
+      })
+      assert.ok(r.tall >= least, width + ': ' + r.tall)
+      assert.ok(Math.abs(r.ratio - 1206 / 1328) < 0.03, width + ' ratio ' + r.ratio)
+      assert.ok(r.inside && r.fits && r.clear, width + ' ' + JSON.stringify(r))
+    }
+  },
   async 'the independent notice is visible without opening anything'(p) {
     await p.goto(url)
     const notice = p.getByText('Independent preview and price estimate. Order through Herff Jones.')

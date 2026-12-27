@@ -46,6 +46,13 @@ assert.ok(
     .includes('content="https://cdaneb.github.io/class-ring-designer/preview.jpg"'),
   'Messaging apps need the absolute preview image address',
 )
+const page = files.get(prefix + 'index.html').data.toString()
+for (const icon of ['favicon-16.png', 'favicon-32.png', 'favicon-48.png', 'apple-touch-icon.png']) {
+  assert.ok(files.has(prefix + icon), 'Missing ' + icon)
+  assert.ok(page.includes('href="./' + icon + '"'), icon + ' is not linked with a relative path')
+}
+assert.ok(files.has(prefix + 'crest.webp'), 'Missing crest.webp')
+assert.ok(!files.has(prefix + 'crest.svg'), 'The old drawn crest is still published')
 files.set(prefix, files.get(prefix + 'index.html'))
 const requests = new Set()
 const errors = []

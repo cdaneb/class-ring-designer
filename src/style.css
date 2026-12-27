@@ -100,7 +100,8 @@ header {
   padding: 0 var(--edge);
 }
 .brand img {
-  width: 40px;
+  width: auto;
+  height: 48px;
   margin-right: 13px;
 }
 .brand strong,
@@ -743,7 +744,7 @@ input {
     font-size: 26px;
   }
   .brand img {
-    width: 34px;
+    height: 41px;
     margin-right: 9px;
   }
   .brand span {

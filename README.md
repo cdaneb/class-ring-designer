@@ -77,6 +77,7 @@ See the original [project plan](docs/West-Point-2028-Plan.md) and the [catalog p
 | src/model/inset.ts, dividers.ts, cluster.ts, panel.ts, inlay.ts | Settings and personalized tops |
 | src/model/engraving.ts | Curved lettering and stencil-based incisions |
 | src/model/accessories.ts, accessoryShadow.ts, ovalGifts.ts, crestGifts.ts, keepsakes.ts | Gift models, lighting and camera poses |
+| scripts/crest.mjs | Transparent class crest logo and browser icons |
 | scripts/academy-die.mjs | Reproducible relief geometry for the Academy side |
 | src/model/dieDetail.ts, die.worker.ts | Relief normal and shadow calculation with main-thread fallback |
 | src/mobile.css, useMobileViewport.ts | Phone and tablet layouts, safe areas and software keyboard handling |
