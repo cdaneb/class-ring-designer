@@ -289,16 +289,18 @@ const checks = {
     await p.goto(url)
     for (const name of ['Ring', 'Stone', 'Review']) {
       await openStep(p, name)
+      // Safari skips buttons when tabbing, so focus each control directly, from the last one up.
+      const controls = await p
+        .getByRole('tabpanel', { name })
+        .locator('button:enabled, summary')
+        .filter({ visible: true })
+        .all()
       await p.locator('.config').evaluate((e) => e.scrollTo(0, e.scrollHeight))
-      const last = p.getByRole('tabpanel', { name }).locator('button, summary').filter({ visible: true })
-      await last.last().focus()
-      for (let i = await last.count(); i > 1; i--) {
-        await p.keyboard.press('Shift+Tab')
-        const covered = await p.evaluate(() => {
-          const top = document.activeElement.getBoundingClientRect().top
-          return top < document.querySelector('.steps').getBoundingClientRect().bottom - 1
-        })
-        assert.ok(!covered, name + ' control ' + i)
+      for (const control of controls.reverse()) {
+        await control.focus()
+        const top = await control.evaluate((e) => e.getBoundingClientRect().top)
+        const tabs = await p.locator('.steps').boundingBox()
+        assert.ok(top >= tabs.y + tabs.height - 1, name + ': ' + (await control.innerText()))
       }
     }
   },

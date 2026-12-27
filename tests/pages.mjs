@@ -6,6 +6,7 @@ import { Agent, createServer, get } from 'node:http'
 import { extname } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright'
+import { openStep } from './steps.mjs'
 
 const prefix = '/west-point/class-ring-visualizer/'
 const visits = 1500
@@ -136,11 +137,13 @@ async function inspect() {
       /\/(?:stone-swatches|gift-swatches|cluster-swatches|panel-swatches|specialty|accessories|engraving-script)-/,
     )
     // Verify lazy resources can also be reached under a project path.
+    await openStep(page, 'Stone')
     await page.locator('.stone-controls .browse').tap()
     await page.locator('[data-stone="amethyst-light"]').tap()
     await page.locator('.done').tap()
     assert.equal(await page.locator('.price strong').innerText(), '$3,150')
     await page.getByRole('button', { name: 'Metal top', exact: true }).tap()
+    await openStep(page, 'Details')
     await page.locator('.inside-controls summary').tap()
     await page.getByRole('button', { name: 'Script', exact: true }).tap()
     await page.getByRole('button', { name: 'Accessories', exact: true }).tap()
