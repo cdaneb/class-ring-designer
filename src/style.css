@@ -64,6 +64,10 @@ summary:focus-visible,
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
+/* Browsers shrink this relative to its parent, which can fall below 12px. */
+small {
+  font-size: 12px;
+}
 svg.lucide {
   flex-shrink: 0;
   width: 19px;
@@ -117,7 +121,7 @@ h2 {
   margin-left: 23px;
   padding: 5px 0 5px 23px;
   border-left: 1px solid #ccc9c1;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 2.2px;
@@ -127,7 +131,7 @@ nav {
   gap: 28px;
 }
 nav b {
-  font-size: 11px;
+  font-size: 12px;
   background: #f1eae0;
   color: #715124;
   border-radius: 100px;
@@ -286,7 +290,7 @@ i {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  font-size: 11px;
+  font-size: 12px;
   color: #595d59;
 }
 .thumbs button span {
@@ -404,7 +408,7 @@ input {
   color: #47351c;
 }
 .options small {
-  font-size: 11px;
+  font-size: 12px;
   color: #6b675f;
   margin-left: auto;
 }
@@ -748,7 +752,7 @@ input {
     margin-right: 9px;
   }
   .brand span {
-    font-size: 9px;
+    font-size: 12px;
     letter-spacing: 1.7px;
     padding-left: 13px;
     margin-left: 13px;
@@ -785,7 +789,7 @@ input {
   }
   .tools .light {
     width: auto;
-    font-size: 11px;
+    font-size: 12px;
     gap: 5px;
     padding: 0 9px;
   }
@@ -816,7 +820,7 @@ input {
     width: clamp(43px, 12vw, 61px);
   }
   .thumbs button {
-    font-size: 10px;
+    font-size: 12px;
     gap: 3px;
   }
   .thumbs {
@@ -854,7 +858,7 @@ input {
     font-size: 24px;
   }
   .price span {
-    font-size: 11px;
+    font-size: 12px;
   }
   .metal button,
   .stone button {
@@ -862,7 +866,7 @@ input {
     padding: 8px;
   }
   .options small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .shade button {
     font-size: 12px;
@@ -902,7 +906,7 @@ input {
     width: 40px;
   }
   .thumbs button {
-    font-size: 9px;
+    font-size: 12px;
   }
   nav {
     gap: 6px;

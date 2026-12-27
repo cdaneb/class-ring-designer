@@ -60,7 +60,104 @@ async function rows(p, names) {
 }
 const stored = (p) => p.waitForTimeout(600)
 
+// Text below 12 px, labels wider than their control and sideways scrolling.
+async function readable(p, state) {
+  await p.waitForTimeout(150)
+  const problems = await p.evaluate(() => {
+    const found = []
+    const root = document.querySelector('dialog') ?? document
+    for (const e of root.querySelectorAll('*')) {
+      const text = [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim())
+      if (!text.length || !e.checkVisibility({ visibilityProperty: true })) continue
+      const label = text[0].data.trim().slice(0, 30)
+      const style = getComputedStyle(e)
+      if (parseFloat(style.fontSize) < 11.99) found.push(style.fontSize + ' ' + label)
+      const control = e.closest('button, summary, th, [role=tab]')
+      if (!control || e.closest('select, .sr')) continue
+      const range = document.createRange()
+      range.selectNodeContents(e)
+      const [t, c] = [range.getBoundingClientRect(), control.getBoundingClientRect()]
+      if (t.width && (t.left < c.left - 1 || t.right > c.right + 1 || t.bottom > c.bottom + 1))
+        found.push('cut off: ' + label)
+    }
+    const wide = document.querySelector('dialog') ?? document.documentElement
+    if (wide.scrollWidth > wide.clientWidth + 1) found.push('page scrolls sideways')
+    const panel = document.querySelector('.config')
+    if (panel && panel.scrollWidth > panel.clientWidth + 1) found.push('panel scrolls sideways')
+    return [...new Set(found)]
+  })
+  return problems.map((problem) => state + ': ' + problem)
+}
+const screens = [
+  [320, 568],
+  [390, 844],
+  [844, 390],
+  [1440, 900],
+]
+const readableChecks = Object.fromEntries(
+  screens.map(([width, height]) => [
+    'text is readable on every screen at ' + width,
+    async (p) => {
+      await p.setViewportSize({ width, height })
+      const found = []
+      const check = async (state) => found.push(...(await readable(p, state)))
+      const close = async () => {
+        await button(dialog(p), 'Close').click()
+        await dialog(p).waitFor({ state: 'detached' })
+      }
+      await p.goto(url)
+      await openInside(p)
+      await openFit(p)
+      for (const label of ['Special setting', 'Base dividers', 'Using your own stone'])
+        await p.locator('.config summary', { hasText: label }).click()
+      await check('main')
+      for (const top of ['Cluster', 'Metal top', 'Single stone']) {
+        await button(p, top).click()
+        await check(top)
+      }
+      await p.locator('.stone-controls .browse').click()
+      await check('stones')
+      await p.locator('.done').click()
+      await button(p, 'Accessories').click()
+      await check('accessories')
+      await button(p, /^Pendant with chain/).click()
+      await check('accessory')
+      await button(p, 'Add to estimate').click()
+      await check('accessories in the estimate')
+      await p.locator('aside button.back').click()
+      for (const [open, state] of [
+        ['Catalog guide', 'guide'],
+        ['Order summary', 'summary'],
+        ['View price breakdown', 'price'],
+        ['Share', 'share'],
+      ]) {
+        await button(p, open).click()
+        await check(state)
+        await close()
+      }
+      await save(p, 'A ring with quite a long name')
+      await check('main with a saved design')
+      await button(p, 'My designs').click()
+      await check('library')
+      await dialog(p).getByLabel('Compare A ring').check()
+      await button(dialog(p), 'Compare 2').click()
+      await check('compare')
+      assert.deepEqual(found, [])
+    },
+  ]),
+)
 const checks = {
+  ...readableChecks,
+  async '3D view names are readable'(p) {
+    const found = []
+    for (const [width, height] of screens) {
+      await p.setViewportSize({ width, height })
+      await p.goto(url)
+      await p.locator('.thumbs button').last().waitFor()
+      found.push(...(await readable(p, String(width))))
+    }
+    assert.deepEqual(found, [])
+  },
   async 'refresh keeps private text'(p) {
     await p.goto(url)
     await writePrivate(p)
@@ -749,7 +846,7 @@ async function work(queue) {
       console.log('passed: ' + name)
     } catch (e) {
       failures.push(name)
-      console.log('FAILED: ' + name + '\n' + String(e.stack).split('\n').slice(0, 9).join('\n'))
+      console.log('FAILED: ' + name + '\n' + String(e.stack).split('\n').slice(0, 60).join('\n'))
     }
     await context.close()
   }

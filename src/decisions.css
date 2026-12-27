@@ -44,8 +44,8 @@ form .outline {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.independent button + button {
-  margin-left: 14px;
+.independent button {
+  margin-right: 14px;
 }
 dialog section section {
   padding: 0;
@@ -85,6 +85,9 @@ dialog .item small {
   }
 }
 @media screen and (max-width: 900px), screen and (pointer: coarse) {
+  .independent span {
+    display: block;
+  }
   .independent button {
     min-height: 44px;
   }
